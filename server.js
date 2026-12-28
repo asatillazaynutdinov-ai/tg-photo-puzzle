@@ -10,7 +10,6 @@ const app = express();
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Отдаём фото игроку по ID файла в Telegram
 app.get('/photo/:fileId', async (req, res) => {
   try {
     const fileLink = await bot.getFileLink(req.params.fileId);
@@ -23,23 +22,39 @@ app.get('/photo/:fileId', async (req, res) => {
   }
 });
 
-// Приветствие
-bot.onText(/\/start/, (msg) => {
+// Старт бота или открытие пазла по ссылке от друга
+bot.onText(/\/start(.*)/, (msg, match) => {
+  const param = match[1].trim();
+  
+  // Если друг перешёл по ссылке с кодом фото
+  if (param.startsWith('p_')) {
+    const fileId = param.slice(2);
+    const gameUrl = `${appUrl}/index.html?id=${fileId}`;
+    return bot.sendMessage(msg.chat.id, '🎁 *Тебе прислали закрытое фото-сюрприз!*\n\nНажми кнопку ниже и собери пузырьки, чтобы увидеть снимок:', {
+      parse_mode: 'Markdown',
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: '🫧 Собрать фото-пазл', web_app: { url: gameUrl } }]
+        ]
+      }
+    });
+  }
+
   bot.sendMessage(msg.chat.id, '📸 Отправь мне любое фото, и я превращу его в закрытый пазл-пузырьки для друга!');
 });
 
-// Принимаем фото от вас
+// Когда ты отправляешь фото боту
 bot.on('photo', (msg) => {
   const photos = msg.photo;
   const bestPhoto = photos[photos.length - 1];
   const fileId = bestPhoto.file_id;
-  const gameUrl = `${appUrl}/index.html?id=${fileId}`;
+  const shareLink = `https://t.me{fileId}`;
 
-  bot.sendMessage(msg.chat.id, '🎁 *Фото-сюрприз готов!*\n\nПерешли это сообщение тому, для кого снято фото. Чтобы увидеть снимок, нужно собрать все пузырьки!', {
+  bot.sendMessage(msg.chat.id, `🎁 *Фото-сюрприз готов!*\n\nПерешли это сообщение другу или отправь ему ссылку:\n${shareLink}`, {
     parse_mode: 'Markdown',
     reply_markup: {
       inline_keyboard: [
-        [{ text: '🫧 Собрать фото-пазл', web_app: { url: gameUrl } }]
+        [{ text: '🫧 Открыть пазл по ссылке', url: shareLink }]
       ]
     }
   });
