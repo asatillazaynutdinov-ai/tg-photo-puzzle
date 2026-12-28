@@ -15,7 +15,7 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       height: 100vh; overflow: hidden;
     }
-    #header { text-align: center; margin-bottom: 10px; }
+    #header { text-align: center; margin-bottom: 8px; }
     h3 {
       margin: 0 0 4px; font-size: 16px;
       text-transform: uppercase; letter-spacing: 0.5px;
@@ -37,7 +37,7 @@
     }
     #board-wrap {
       position: relative;
-      width: min(84vw, 42vh);
+      width: min(80vw, 39vh);
       aspect-ratio: 9 / 16;
       border-radius: 15px;
       overflow: hidden;
@@ -67,7 +67,6 @@
       box-shadow: 0 0 15px #00e5ff, inset 0 0 10px rgba(0, 229, 255, 0.6);
       z-index: 2;
     }
-    /* Настоящее 2-е фото, которое плавно проявляется при победе */
     #secret-reveal {
       position: absolute; inset: 0;
       width: 100%; height: 100%;
@@ -89,11 +88,22 @@
     }
     #board.solved { gap: 0; padding: 0; }
     #board.solved .tile { border-radius: 0; border: none; box-shadow: none; }
+    #win-box {
+      display: none; margin-top: 10px; text-align: center;
+      flex-direction: column; align-items: center; gap: 8px;
+    }
+    #voice-btn {
+      display: none;
+      background: linear-gradient(90deg, #00e5ff, #7000ff);
+      color: #fff; border: none; padding: 10px 20px;
+      border-radius: 25px; font-size: 14px; font-weight: bold;
+      box-shadow: 0 4px 15px rgba(0, 229, 255, 0.5);
+      cursor: pointer;
+    }
     #win-msg {
-      display: none; margin-top: 12px; text-align: center; font-size: 14px;
+      font-size: 13px;
       background: linear-gradient(90deg, #ff8c00, #ffd700);
-      color: #000; padding: 10px 18px; border-radius: 12px; font-weight: 800;
-      box-shadow: 0 5px 20px rgba(255, 215, 0, 0.4);
+      color: #000; padding: 8px 16px; border-radius: 12px; font-weight: 800;
     }
   </style>
 </head>
@@ -108,7 +118,12 @@
       <img id="secret-reveal" alt="Секретное фото" />
     </div>
   </div>
-  <div id="win-msg">🔥 СЮРПРИЗ ОТКРЫТ! Удерживай фото, чтобы сохранить!</div>
+  <div id="win-box">
+    <button id="voice-btn" onclick="toggleVoice()">🔊 Слушать голосовое послание</button>
+    <div id="win-msg">🏆 КРАСАВА! Удерживай фото, чтобы сохранить!</div>
+  </div>
+
+  <audio id="voice-player"></audio>
 
   <script>
     const tg = window.Telegram ? window.Telegram.WebApp : null;
@@ -117,12 +132,32 @@
     const params = new URLSearchParams(window.location.search);
     const fileId = params.get('id');
     const mode = parseInt(params.get('mode')) || 20;
+    const hasVoice = params.get('v') === '1';
+
     const img1Url = '/photo1/' + fileId;
     const img2Url = '/photo2/' + fileId;
+    const voiceUrl = '/voice/' + fileId;
 
-    // Заранее подгружаем 2-е секретное фото в память
     const secretImg = document.getElementById('secret-reveal');
     secretImg.src = img2Url;
+
+    const player = document.getElementById('voice-player');
+    const voiceBtn = document.getElementById('voice-btn');
+    if (hasVoice) {
+      player.src = voiceUrl;
+      voiceBtn.style.display = 'inline-block';
+      player.onended = () => { voiceBtn.innerText = '🔊 Повторить голосовое'; };
+    }
+
+    function toggleVoice() {
+      if (player.paused) {
+        player.play();
+        voiceBtn.innerText = '⏸ Пауза...';
+      } else {
+        player.pause();
+        voiceBtn.innerText = '🔊 Слушать голосовое послание';
+      }
+    }
 
     let cols = 4, rows = 5;
     if (mode === 9) { cols = 3; rows = 3; }
@@ -180,10 +215,16 @@
         document.getElementById('title').innerText = '✨ СОБРАНО ЗА ' + moves + ' ХОДОВ!';
         if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
 
-        // Через полсекунды после сборки плавно проявляем 2-е настоящее фото!
         setTimeout(() => {
           secretImg.classList.add('show');
-          document.getElementById('win-msg').style.display = 'block';
+          document.getElementById('win-box').style.display = 'flex';
+          if (hasVoice) {
+            player.play().then(() => {
+              voiceBtn.innerText = '⏸ Пауза...';
+            }).catch(() => {
+              voiceBtn.innerText = '🔊 Включить голосовое послание';
+            });
+          }
         }, 450);
       }
     }
