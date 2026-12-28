@@ -272,3 +272,5 @@ bot.on('callback_query', async (query) => {
       return finishDraftAndAskDifficulty(chatId);
     }
 
+    if (data.startsWith('lvl_')) {
+      const parts = data.split('_');
