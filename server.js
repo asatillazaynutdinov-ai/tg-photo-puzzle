@@ -22,16 +22,13 @@ app.get('/photo/:fileId', async (req, res) => {
   }
 });
 
-// Старт бота или открытие пазла по ссылке от друга
 bot.onText(/\/start(.*)/, (msg, match) => {
   const param = match[1].trim();
-  
-  // Если друг перешёл по ссылке с кодом фото
+
   if (param.startsWith('p_')) {
     const fileId = param.slice(2);
-    const gameUrl = `${appUrl}/index.html?id=${fileId}`;
-    return bot.sendMessage(msg.chat.id, '🎁 *Тебе прислали закрытое фото-сюрприз!*\n\nНажми кнопку ниже и собери пузырьки, чтобы увидеть снимок:', {
-      parse_mode: 'Markdown',
+    const gameUrl = appUrl + '/index.html?id=' + fileId;
+    return bot.sendMessage(msg.chat.id, '🎁 Тебе прислали закрытое фото-сюрприз!\n\nНажми кнопку ниже и собери пузырьки, чтобы увидеть снимок:', {
       reply_markup: {
         inline_keyboard: [
           [{ text: '🫧 Собрать фото-пазл', web_app: { url: gameUrl } }]
@@ -43,18 +40,16 @@ bot.onText(/\/start(.*)/, (msg, match) => {
   bot.sendMessage(msg.chat.id, '📸 Отправь мне любое фото, и я превращу его в закрытый пазл-пузырьки для друга!');
 });
 
-// Когда ты отправляешь фото боту
 bot.on('photo', (msg) => {
   const photos = msg.photo;
   const bestPhoto = photos[photos.length - 1];
   const fileId = bestPhoto.file_id;
-  const shareLink = `https://t.me{fileId}`;
+  const botLink = 'https://t.me_' + fileId;
 
-  bot.sendMessage(msg.chat.id, `🎁 *Фото-сюрприз готов!*\n\nПерешли это сообщение другу или отправь ему ссылку:\n${shareLink}`, {
-    parse_mode: 'Markdown',
+  bot.sendMessage(msg.chat.id, '🎁 Фото-сюрприз готов!\n\nПерешли это сообщение другу или отправь ему ссылку:\n' + botLink, {
     reply_markup: {
       inline_keyboard: [
-        [{ text: '🫧 Открыть пазл по ссылке', url: shareLink }]
+        [{ text: '🫧 Открыть пазл по ссылке', url: botLink }]
       ]
     }
   });
@@ -62,5 +57,5 @@ bot.on('photo', (msg) => {
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`Сервер запущен на порту ${PORT}`);
+  console.log('Сервер запущен на порту ' + PORT);
 });
