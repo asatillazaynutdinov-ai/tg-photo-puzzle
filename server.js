@@ -44,8 +44,7 @@ bot.on('photo', (msg) => {
   const photos = msg.photo;
   const bestPhoto = photos[photos.length - 1];
   const fileId = bestPhoto.file_id;
-  const botLink = 'https://t.me_' + fileId;
-
+  const botLink = 'https://' + 't.me/' + 'my_photo_puzirki_bot?start=p_' + fileId;
   bot.sendMessage(msg.chat.id, '🎁 Фото-сюрприз готов!\n\nПерешли это сообщение другу или отправь ему ссылку:\n' + botLink, {
     reply_markup: {
       inline_keyboard: [
