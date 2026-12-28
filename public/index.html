@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Фото-пузырьки</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    body {
+      margin: 0; padding: 15px; background: #18222d; color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-height: 100vh; box-sizing: border-box;
+    }
+    h3 { margin: 0 0 15px; text-align: center; font-size: 18px; }
+    #board {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      width: 310px; height: 310px; background: #222e3a; padding: 8px;
+      border-radius: 20px; box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+      transition: all 0.5s ease;
+    }
+    .tile {
+      width: 100%; height: 100%; border-radius: 50%;
+      background-size: 300% 300%; cursor: pointer;
+      transition: transform 0.2s, border-radius 0.5s, box-shadow 0.2s;
+      box-shadow: inset 0 0 10px rgba(255,255,255,0.3), 0 4px 8px rgba(0,0,0,0.3);
+    }
+    .tile.selected {
+      transform: scale(0.88);
+      box-shadow: 0 0 0 3px #38b6ff;
+    }
+    #board.solved { gap: 0; padding: 0; border-radius: 14px; overflow: hidden; }
+    #board.solved .tile { border-radius: 0; box-shadow: none; }
+    #win-msg {
+      display: none; margin-top: 18px; text-align: center;
+      background: #2b5278; padding: 12px 20px; border-radius: 12px; font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <h3 id="title">🫧 Нажимай на два пузырька, чтобы поменять их местами</h3>
+  <div id="board"></div>
+  <div id="win-msg">🎉 Ура! Фото открыто! Нажми и удерживай картинку, чтобы сохранить себе.</div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+
+    const params = new URLSearchParams(window.location.search);
+    const fileId = params.get('id');
+    const imgUrl = `/photo/${fileId}`;
+
+    const board = document.getElementById('board');
+    let order =;
+    // Перемешиваем пузырьки
+    do { order.sort(() => Math.random() - 0.5); } while (order.every((v, i) => v === i));
+
+    let selectedIndex = null;
+
+    function render() {
+      board.innerHTML = '';
+      order.forEach((piece, index) => {
+        const div = document.createElement('div');
+        div.className = 'tile' + (selectedIndex === index ? ' selected' : '');
+        const col = piece % 3;
+        const row = Math.floor(piece / 3);
+        div.style.backgroundImage = `url('${imgUrl}')`;
+        div.style.backgroundPosition = `${col * 50}% ${row * 50}%`;
+        div.onclick = () => handleTap(index);
+        board.appendChild(div);
+      });
+    }
+
+    function handleTap(index) {
+      if (board.classList.contains('solved')) return;
+      if (selectedIndex === null) {
+        selectedIndex = index;
+      } else {
+        [order[selectedIndex], order[index]] = [order[index], order[selectedIndex]];
+        selectedIndex = null;
+        checkWin();
+      }
+      render();
+    }
+
+    function checkWin() {
+      if (order.every((v, i) => v === i)) {
+        board.classList.add('solved');
+        document.getElementById('title').innerText = '✨ Секретное фото собрано!';
+        document.getElementById('win-msg').style.display = 'block';
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
