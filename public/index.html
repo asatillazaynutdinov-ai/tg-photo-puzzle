@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Фото-мозаика</title>
-  <script src="https://telegram.org"></script>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     body {
@@ -147,16 +147,16 @@
       }
     }
 
-    const img1Url = '/photo1/' + fileId;
-    const img2Url = '/photo2/' + fileId;
-    const voiceUrl = '/voice/' + fileId;
+    const img1Url = '/photo1/' + (fileId || '1');
+    const img2Url = '/photo2/' + (fileId || '1');
+    const voiceUrl = '/voice/' + (fileId || '1');
 
     const secretImg = document.getElementById('secret-reveal');
     secretImg.src = img2Url;
 
     const player = document.getElementById('voice-player');
     const voiceBtn = document.getElementById('voice-btn');
-    if (hasVoice) {
+    if (hasVoice && fileId) {
       player.src = voiceUrl;
       voiceBtn.style.display = 'inline-block';
       player.onended = () => { voiceBtn.innerText = '🔊 Повторить голосовое'; };
