@@ -141,9 +141,9 @@
       const startParam = tg.initDataUnsafe.start_param;
       if (startParam.startsWith('p_')) {
         const parts = startParam.slice(2).split('_');
-        fileId = parts[0];
-        mode = parseInt(parts[1]) || 20;
-        hasVoice = parts[2] === '1';
+        fileId = parts.at(0);
+        mode = parseInt(parts.at(1)) || 20;
+        hasVoice = parts.at(2) === '1';
       }
     }
 
