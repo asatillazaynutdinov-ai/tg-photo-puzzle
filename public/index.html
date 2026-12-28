@@ -3,44 +3,52 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Фото-пузырьки</title>
+  <title>Фото-мозаика</title>
   <script src="https://telegram.org"></script>
   <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     body {
-      margin: 0; padding: 15px; background: #18222d; color: #fff;
+      margin: 0; padding: 10px; background: #18222d; color: #fff;
       font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      min-height: 100vh; box-sizing: border-box;
+      height: 100vh; overflow: hidden;
     }
-    h3 { margin: 0 0 15px; text-align: center; font-size: 18px; }
+    #header { text-align: center; margin-bottom: 8px; }
+    h3 { margin: 0 0 4px; font-size: 16px; }
+    #stats { font-size: 13px; color: #8ab4f8; }
     #board {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
-      width: 310px; height: 310px; background: #222e3a; padding: 8px;
-      border-radius: 20px; box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+      display: grid; gap: 3px;
+      width: min(88vw, 44vh);
+      aspect-ratio: 9 / 16;
+      background: #10171e; padding: 5px;
+      border-radius: 16px; box-shadow: 0 8px 25px rgba(0,0,0,0.5);
       transition: all 0.5s ease;
     }
     .tile {
-      width: 100%; height: 100%; border-radius: 50%;
-      background-size: 300% 300%; cursor: pointer;
-      transition: transform 0.2s, border-radius 0.5s, box-shadow 0.2s;
-      box-shadow: inset 0 0 10px rgba(255,255,255,0.3), 0 4px 8px rgba(0,0,0,0.3);
+      width: 100%; height: 100%; border-radius: 5px;
+      cursor: pointer; transition: transform 0.15s, box-shadow 0.15s, border-radius 0.5s;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22);
     }
     .tile.selected {
-      transform: scale(0.88);
+      transform: scale(0.92);
       box-shadow: 0 0 0 3px #38b6ff;
+      z-index: 2;
     }
     #board.solved { gap: 0; padding: 0; border-radius: 14px; overflow: hidden; }
     #board.solved .tile { border-radius: 0; box-shadow: none; }
     #win-msg {
-      display: none; margin-top: 18px; text-align: center;
-      background: #2b5278; padding: 12px 20px; border-radius: 12px; font-weight: bold;
+      display: none; margin-top: 10px; text-align: center; font-size: 14px;
+      background: #2b5278; padding: 10px 16px; border-radius: 12px; font-weight: bold;
     }
   </style>
 </head>
 <body>
-  <h3 id="title">🫧 Нажимай на два пузырька, чтобы поменять их местами</h3>
+  <div id="header">
+    <h3 id="title">🧩 Нажимай на два кусочка, чтобы поменять местами</h3>
+    <div id="stats">Ходов: <span id="moves">0</span></div>
+  </div>
   <div id="board"></div>
-  <div id="win-msg">🎉 Ура! Фото открыто! Нажми и удерживай картинку, чтобы сохранить себе.</div>
+  <div id="win-msg">🎉 Мозаика собрана! Удерживай фото пальцем, чтобы сохранить.</div>
 
   <script>
     const tg = window.Telegram ? window.Telegram.WebApp : null;
@@ -48,23 +56,35 @@
 
     const params = new URLSearchParams(window.location.search);
     const fileId = params.get('id');
+    const mode = parseInt(params.get('mode')) || 20;
     const imgUrl = '/photo/' + fileId;
 
+    // Вертикальные сетки под экран телефона: 9 (3x3), 20 (4x5), 30 (5x6)
+    let cols = 4, rows = 5;
+    if (mode === 9) { cols = 3; rows = 3; }
+    if (mode === 30) { cols = 5; rows = 6; }
+
+    const total = cols * rows;
     const board = document.getElementById('board');
-    let order = Array.from({ length: 9 }, (_, i) => i);
+    board.style.gridTemplateColumns = 'repeat(' + cols + ', 1fr)';
+    board.style.gridTemplateRows = 'repeat(' + rows + ', 1fr)';
+
+    let order = Array.from({ length: total }, (_, i) => i);
     do { order.sort(() => Math.random() - 0.5); } while (order.every((v, i) => v === i));
 
     let selectedIndex = null;
+    let moves = 0;
 
     function render() {
       board.innerHTML = '';
       order.forEach((piece, index) => {
         const div = document.createElement('div');
         div.className = 'tile' + (selectedIndex === index ? ' selected' : '');
-        const col = piece % 3;
-        const row = Math.floor(piece / 3);
+        const col = piece % cols;
+        const row = Math.floor(piece / cols);
         div.style.backgroundImage = "url('" + imgUrl + "')";
-        div.style.backgroundPosition = (col * 50) + '% ' + (row * 50) + '%';
+        div.style.backgroundSize = (cols * 100) + '% ' + (rows * 100) + '%';
+        div.style.backgroundPosition = (col * (100 / (cols - 1))) + '% ' + (row * (100 / (rows - 1))) + '%';
         div.onclick = () => handleTap(index);
         board.appendChild(div);
       });
@@ -75,7 +95,11 @@
       if (selectedIndex === null) {
         selectedIndex = index;
       } else {
-        [order[selectedIndex], order[index]] = [order[index], order[selectedIndex]];
+        if (selectedIndex !== index) {
+          [order[selectedIndex], order[index]] = [order[index], order[selectedIndex]];
+          moves++;
+          document.getElementById('moves').innerText = moves;
+        }
         selectedIndex = null;
         checkWin();
       }
@@ -85,7 +109,7 @@
     function checkWin() {
       if (order.every((v, i) => v === i)) {
         board.classList.add('solved');
-        document.getElementById('title').innerText = '✨ Секретное фото собрано!';
+        document.getElementById('title').innerText = '✨ Мозаика собрана за ' + moves + ' ходов!';
         document.getElementById('win-msg').style.display = 'block';
         if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
       }
