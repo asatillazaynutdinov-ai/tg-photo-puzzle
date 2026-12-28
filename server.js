@@ -14,7 +14,6 @@ let counter = 1;
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-// 1-е фото
 app.get('/photo1/:shortId', async (req, res) => {
   try {
     const item = photosMap[req.params.shortId];
@@ -29,7 +28,6 @@ app.get('/photo1/:shortId', async (req, res) => {
   }
 });
 
-// 2-е фото
 app.get('/photo2/:shortId', async (req, res) => {
   try {
     const item = photosMap[req.params.shortId];
@@ -45,7 +43,6 @@ app.get('/photo2/:shortId', async (req, res) => {
   }
 });
 
-// Голосовое сообщение или аудио
 app.get('/voice/:shortId', async (req, res) => {
   try {
     const item = photosMap[req.params.shortId];
@@ -84,7 +81,6 @@ bot.onText(/\/start(.*)/, (msg, match) => {
   bot.sendMessage(msg.chat.id, '📸 Отправь мне **1-е фото** (то, которое друг будет собирать в мозаике)!', { parse_mode: 'Markdown' });
 });
 
-// Принимаем 1-е и 2-е фото
 bot.on('photo', (msg) => {
   const chatId = msg.chat.id;
   const photos = msg.photo;
@@ -109,7 +105,6 @@ bot.on('photo', (msg) => {
   }
 });
 
-// Принимаем голосовое сообщение или аудиофайл
 bot.on('message', (msg) => {
   const chatId = msg.chat.id;
   if (!userDrafts[chatId] || userDrafts[chatId].step !== 3) return;
@@ -157,6 +152,35 @@ function finishDraftAndAskDifficulty(chatId) {
   });
 }
 
+// Обработка отправки другу в один клик (Inline Mode)
+bot.on('inline_query', (query) => {
+  const code = query.query.trim();
+  if (!code.startsWith('p_')) return;
+
+  const parts = code.slice(2).split('_');
+  const mode = parts[1] || '20';
+  const domain = ['t', 'me'].join('.');
+  const botLink = 'https://' + domain + '/my_photo_puzirki_bot?start=' + code;
+
+  bot.answerInlineQuery(query.id, [
+    {
+      type: 'article',
+      id: code,
+      title: '🎁 Отправить фото-мозаику (' + mode + ' шт.)',
+      description: 'Нажми сюда, чтобы отправить сюрприз в этот чат',
+      input_message_content: {
+        message_text: '🎁 *Тебе прислали секретное фото-сюрприз!*\n\nСобери мозаику из ' + mode + ' кусочков, чтобы увидеть, что спрятано внутри:',
+        parse_mode: 'Markdown'
+      },
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: '🧩 Открыть мозаику (' + mode + ' шт.)', url: botLink }]
+        ]
+      }
+    }
+  ], { cache_time: 0 });
+});
+
 bot.on('callback_query', async (query) => {
   const chatId = query.message.chat.id;
   const data = query.data;
@@ -179,17 +203,20 @@ bot.on('callback_query', async (query) => {
       const shortId = parts[1];
       const mode = parts[2];
       const hasVoice = parts[3] || '0';
+      const code = 'p_' + shortId + '_' + mode + '_' + hasVoice;
       const domain = ['t', 'me'].join('.');
-      const botLink = 'https://' + domain + '/my_photo_puzirki_bot?start=p_' + shortId + '_' + mode + '_' + hasVoice;
+      const botLink = 'https://' + domain + '/my_photo_puzirki_bot?start=' + code;
 
       await bot.editMessageText(
-        '🎁 Фото-мозаика (' + mode + ' шт.) готова!\n\nПерешли это сообщение другу или отправь ему ссылку:\n' + botLink,
+        '🎁 *Фото-мозаика (' + mode + ' шт.) готова!*\n\nНажми кнопку **«🚀 Отправить другу»** ниже и выбери кому скинуть:',
         {
           chat_id: chatId,
           message_id: query.message.message_id,
+          parse_mode: 'Markdown',
           reply_markup: {
             inline_keyboard: [
-              [{ text: '🧩 Открыть мозаику (' + mode + ' шт.)', url: botLink }]
+              [{ text: '🚀 Отправить другу в 1 клик', switch_inline_query: code }],
+              [{ text: '👀 Проверить самому', url: botLink }]
             ]
           }
         }
