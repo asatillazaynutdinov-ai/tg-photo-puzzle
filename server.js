@@ -19,19 +19,33 @@ function saveDb() {
   try { fs.writeFileSync(DB_FILE, JSON.stringify(db)); } catch (e) {}
 }
 
+// Базовые фото (прямые ссылки на картинки)
+const BASE_PHOTOS = {
+  gift: { name: '🎁 Подарочная коробка', url: 'https://unsplash.com' },
+  love: { name: '❤️ Сердечки / Романтика', url: 'https://unsplash.com' },
+  cat:  { name: '🐱 Милый котик', url: 'https://unsplash.com' }
+};
+
 const userDrafts = {};
 
 app.use(express.static(path.join(__dirname, 'public')));
+
+async function sendPhotoByIdOrUrl(res, fileOrUrl) {
+  let finalUrl = fileOrUrl;
+  if (!fileOrUrl.startsWith('http')) {
+    finalUrl = await bot.getFileLink(fileOrUrl);
+  }
+  const response = await fetch(finalUrl);
+  const buffer = await response.arrayBuffer();
+  res.set('Content-Type', 'image/jpeg');
+  res.send(Buffer.from(buffer));
+}
 
 app.get('/photo1/:shortId', async (req, res) => {
   try {
     const item = db.items[req.params.shortId];
     if (!item) return res.status(404).send('Не найдено');
-    const fileLink = await bot.getFileLink(item.file1);
-    const response = await fetch(fileLink);
-    const buffer = await response.arrayBuffer();
-    res.set('Content-Type', 'image/jpeg');
-    res.send(Buffer.from(buffer));
+    await sendPhotoByIdOrUrl(res, item.file1);
   } catch (e) {
     res.status(404).send('Ошибка');
   }
@@ -42,11 +56,7 @@ app.get('/photo2/:shortId', async (req, res) => {
     const item = db.items[req.params.shortId];
     if (!item) return res.status(404).send('Не найдено');
     const targetFile = item.file2 || item.file1;
-    const fileLink = await bot.getFileLink(targetFile);
-    const response = await fetch(fileLink);
-    const buffer = await response.arrayBuffer();
-    res.set('Content-Type', 'image/jpeg');
-    res.send(Buffer.from(buffer));
+    await sendPhotoByIdOrUrl(res, targetFile);
   } catch (e) {
     res.status(404).send('Ошибка');
   }
@@ -66,6 +76,30 @@ app.get('/voice/:shortId', async (req, res) => {
   }
 });
 
+function sendStep1Prompt(chatId) {
+  delete userDrafts[chatId];
+  bot.sendMessage(chatId, '📸 Отправь мне **1-е фото** (то, которое друг будет собирать в мозаике) или выбери базовое:', {
+    parse_mode: 'Markdown',
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: '🖼 Выбрать базовое фото', callback_data: 'choose_base_1' }]
+      ]
+    }
+  });
+}
+
+function sendStep2Prompt(chatId) {
+  bot.sendMessage(chatId, '✅ **1-е фото принято!**\n\nТеперь отправь **2-е фото** (сюрприз после сборки) или выбери вариант ниже:', {
+    parse_mode: 'Markdown',
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: '🖼 Выбрать базовое фото', callback_data: 'choose_base_2' }],
+        [{ text: '➡️ Без 2-го фото', callback_data: 'skip_second' }]
+      ]
+    }
+  });
+}
+
 bot.onText(/\/start(.*)/, (msg, match) => {
   const param = match[1].trim();
 
@@ -76,18 +110,17 @@ bot.onText(/\/start(.*)/, (msg, match) => {
     const hasVoice = parts[2] || '0';
     const gameUrl = appUrl + '/index.html?id=' + shortId + '&mode=' + mode + '&v=' + hasVoice;
 
-    return bot.sendMessage(msg.chat.id, '🎁 *Тебе прислали фото-сюрприз с секретом!*\n\nНажимай кнопку ниже столько раз, сколько захочешь:', {
+    return bot.sendMessage(msg.chat.id, '🎁 *Тебе прислали фото-сюрприз с секретом!*\n\nНажми кнопку ниже, чтобы собрать мозаику:', {
       parse_mode: 'Markdown',
       reply_markup: {
         inline_keyboard: [
-          [{ text: '🧩 Собрать мозаику', web_app: { url: gameUrl } }]
+          [{ text: '🧩 Собрать мозаику (' + mode + ' шт.)', web_app: { url: gameUrl } }]
         ]
       }
     });
   }
 
-  delete userDrafts[msg.chat.id];
-  bot.sendMessage(msg.chat.id, '📸 Отправь мне **1-е фото** (то, которое друг будет собирать в мозаике)!', { parse_mode: 'Markdown' });
+  sendStep1Prompt(msg.chat.id);
 });
 
 bot.on('photo', (msg) => {
@@ -97,14 +130,7 @@ bot.on('photo', (msg) => {
 
   if (!userDrafts[chatId] || userDrafts[chatId].step === 1) {
     userDrafts[chatId] = { step: 2, file1: bestPhoto.file_id, file2: null, voice: null };
-    return bot.sendMessage(chatId, '✅ **1-е фото принято!**\n\nТеперь отправь **2-е фото** (сюрприз после сборки) или нажми кнопку ниже:', {
-      parse_mode: 'Markdown',
-      reply_markup: {
-        inline_keyboard: [
-          [{ text: '➡️ Без 2-го фото', callback_data: 'skip_second' }]
-        ]
-      }
-    });
+    return sendStep2Prompt(chatId);
   }
 
   if (userDrafts[chatId].step === 2) {
@@ -169,7 +195,8 @@ bot.on('inline_query', (query) => {
   const parts = code.slice(2).split('_');
   const mode = parts[1] || '20';
   const domain = ['t', 'me'].join('.');
-  const botLink = 'https://' + domain + '/my_photo_puzirki_bot?start=' + code;
+  // Открытие в 1 нажатие через Mini App
+  const directAppLink = 'https://' + domain + '/my_photo_puzirki_bot/app?startapp=' + code;
 
   bot.answerInlineQuery(query.id, [
     {
@@ -178,12 +205,12 @@ bot.on('inline_query', (query) => {
       title: '🎁 Отправить фото-мозаику (' + mode + ' шт.)',
       description: 'Нажми сюда, чтобы отправить сюрприз в этот чат',
       input_message_content: {
-        message_text: '🎁 *Тебе прислали секретное фото-сюрприз!*\n\nСобери мозаику из ' + mode + ' кусочков, чтобы увидеть, что спрятано внутри:',
+        message_text: '🎁 *Тебе прислали секретное фото-сюрприз!*\n\nНажми кнопку ниже и собери мозаику из ' + mode + ' кусочков, чтобы увидеть, что спрятано внутри:',
         parse_mode: 'Markdown'
       },
       reply_markup: {
         inline_keyboard: [
-          [{ text: '🧩 Открыть мозаику (' + mode + ' шт.)', url: botLink }]
+          [{ text: '🧩 Собрать мозаику (' + mode + ' шт.)', url: directAppLink }]
         ]
       }
     }
@@ -196,6 +223,37 @@ bot.on('callback_query', async (query) => {
 
   try {
     await bot.answerCallbackQuery(query.id);
+
+    if (data === 'choose_base_1' || data === 'choose_base_2') {
+      const targetStep = data === 'choose_base_1' ? '1' : '2';
+      const buttons = Object.keys(BASE_PHOTOS).map((key) => [
+        { text: BASE_PHOTOS[key].name, callback_data: 'setbase_' + targetStep + '_' + key }
+      ]);
+      return bot.sendMessage(chatId, '🖼 **Выбери одну из готовых картинок:**', {
+        parse_mode: 'Markdown',
+        reply_markup: { inline_keyboard: buttons }
+      });
+    }
+
+    if (data.startsWith('setbase_')) {
+      const parts = data.split('_');
+      const targetStep = parts[1];
+      const key = parts[2];
+      const selected = BASE_PHOTOS[key];
+      if (!selected) return;
+
+      if (targetStep === '1') {
+        userDrafts[chatId] = { step: 2, file1: selected.url, file2: null, voice: null };
+        return sendStep2Prompt(chatId);
+      }
+
+      if (targetStep === '2') {
+        if (!userDrafts[chatId]) return;
+        userDrafts[chatId].file2 = selected.url;
+        userDrafts[chatId].step = 3;
+        return askVoice(chatId);
+      }
+    }
 
     if (data === 'skip_second') {
       if (!userDrafts[chatId]) return;
@@ -214,10 +272,10 @@ bot.on('callback_query', async (query) => {
       const hasVoice = parts[3] || '0';
       const code = 'p_' + shortId + '_' + mode + '_' + hasVoice;
       const domain = ['t', 'me'].join('.');
-      const botLink = 'https://' + domain + '/my_photo_puzirki_bot?start=' + code;
+      const directAppLink = 'https://' + domain + '/my_photo_puzirki_bot/app?startapp=' + code;
 
       await bot.editMessageText(
-        '🎁 *Фото-мозаика (' + mode + ' шт.) готова!*\n\nНажми **«🚀 Отправить другу»** — можно отправлять разным друзьям сколько угодно раз!',
+        '🎁 *Фото-мозаика (' + mode + ' шт.) готова!*\n\nНажми **«🚀 Отправить другу»** — игра откроется у него в 1 нажатие!',
         {
           chat_id: chatId,
           message_id: query.message.message_id,
@@ -225,7 +283,7 @@ bot.on('callback_query', async (query) => {
           reply_markup: {
             inline_keyboard: [
               [{ text: '🚀 Отправить другу в 1 клик', switch_inline_query: code }],
-              [{ text: '👀 Проверить самому', url: botLink }]
+              [{ text: '👀 Проверить самому', url: directAppLink }]
             ]
           }
         }
