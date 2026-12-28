@@ -14,7 +14,6 @@ let counter = 1;
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Отдаём 1-е фото (обложку для сборки)
 app.get('/photo1/:shortId', async (req, res) => {
   try {
     const item = photosMap[req.params.shortId];
@@ -29,7 +28,6 @@ app.get('/photo1/:shortId', async (req, res) => {
   }
 });
 
-// Отдаём 2-е фото (настоящий сюрприз)
 app.get('/photo2/:shortId', async (req, res) => {
   try {
     const item = photosMap[req.params.shortId];
@@ -68,13 +66,11 @@ bot.onText(/\/start(.*)/, (msg, match) => {
   bot.sendMessage(msg.chat.id, '📸 Отправь мне **1-е фото** (то, которое друг будет собирать в мозаике)!', { parse_mode: 'Markdown' });
 });
 
-// Принимаем 1-е и 2-е фото по очереди
 bot.on('photo', (msg) => {
   const chatId = msg.chat.id;
   const photos = msg.photo;
   const bestPhoto = photos[photos.length - 1];
 
-  // Если 1-го фото ещё нет — сохраняем его и просим 2-е
   if (!userDrafts[chatId]) {
     userDrafts[chatId] = { file1: bestPhoto.file_id };
     return bot.sendMessage(chatId, '✅ **1-е фото (обложка) принято!**\n\nТеперь отправь **2-е фото** — настоящий сюрприз, который откроется после сборки!\n*(Или нажми кнопку ниже, если сюрприз не нужен)*', {
@@ -87,7 +83,6 @@ bot.on('photo', (msg) => {
     });
   }
 
-  // Если 1-е фото уже есть — принимаем 2-е и переходим к выбору сложности
   const shortId = String(counter++);
   photosMap[shortId] = {
     file1: userDrafts[chatId].file1,
@@ -115,39 +110,43 @@ function askDifficulty(chatId, shortId, hasSecret) {
   });
 }
 
-bot.on('callback_query', (query) => {
+bot.on('callback_query', async (query) => {
   const chatId = query.message.chat.id;
   const data = query.data;
 
-  if (data === 'skip_second') {
-    bot.answerCallbackQuery(query.id);
-    if (!userDrafts[chatId]) return;
-    const shortId = String(counter++);
-    photosMap[shortId] = { file1: userDrafts[chatId].file1, file2: null };
-    delete userDrafts[chatId];
-    return askDifficulty(chatId, shortId, false);
-  }
+  try {
+    await bot.answerCallbackQuery(query.id);
 
-  if (data.startsWith('lvl_')) {
-    const parts = data.split('_');
-    const shortId = parts[1];
-    const mode = parts[2];
-    const botLink = 'https://' + 't.me/' + 'my_photo_puzirki_bot?start=p_' + shortId + '_' + mode;
+    if (data === 'skip_second') {
+      if (!userDrafts[chatId]) return;
+      const shortId = String(counter++);
+      photosMap[shortId] = { file1: userDrafts[chatId].file1, file2: null };
+      delete userDrafts[chatId];
+      return askDifficulty(chatId, shortId, false);
+    }
 
-    bot.answerCallbackQuery(query.id);
-    bot.editMessageText(
-      '🎁 *Фото-мозаика (' + mode + ' шт.) готова!*\n\nПерешли это сообщение другу или отправь ему ссылку:\n' + botLink,
-      {
-        chat_id: chatId,
-        message_id: query.message.message_id,
-        parse_mode: 'Markdown',
-        reply_markup: {
-          inline_keyboard: [
-            [{ text: '🧩 Открыть мозаику (' + mode + ' шт.)', url: botLink }]
-          ]
+    if (data.startsWith('lvl_')) {
+      const parts = data.split('_');
+      const shortId = parts[1];
+      const mode = parts[2];
+      const domain = ['t', 'me'].join('.');
+      const botLink = 'https://' + domain + '/my_photo_puzirki_bot?start=p_' + shortId + '_' + mode;
+
+      await bot.editMessageText(
+        '🎁 Фото-мозаика (' + mode + ' шт.) готова!\n\nПерешли это сообщение другу или отправь ему ссылку:\n' + botLink,
+        {
+          chat_id: chatId,
+          message_id: query.message.message_id,
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: '🧩 Открыть мозаику (' + mode + ' шт.)', url: botLink }]
+            ]
+          }
         }
-      }
-    );
+      );
+    }
+  } catch (err) {
+    console.error(err);
   }
 });
 
