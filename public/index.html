@@ -43,16 +43,15 @@
   <div id="win-msg">🎉 Ура! Фото открыто! Нажми и удерживай картинку, чтобы сохранить себе.</div>
 
   <script>
-    const tg = window.Telegram.WebApp;
-    tg.expand();
+    const tg = window.Telegram ? window.Telegram.WebApp : null;
+    if (tg) tg.expand();
 
     const params = new URLSearchParams(window.location.search);
     const fileId = params.get('id');
-    const imgUrl = `/photo/${fileId}`;
+    const imgUrl = '/photo/' + fileId;
 
     const board = document.getElementById('board');
-    let order =;
-    // Перемешиваем пузырьки
+    let order = Array.from({ length: 9 }, (_, i) => i);
     do { order.sort(() => Math.random() - 0.5); } while (order.every((v, i) => v === i));
 
     let selectedIndex = null;
@@ -64,8 +63,8 @@
         div.className = 'tile' + (selectedIndex === index ? ' selected' : '');
         const col = piece % 3;
         const row = Math.floor(piece / 3);
-        div.style.backgroundImage = `url('${imgUrl}')`;
-        div.style.backgroundPosition = `${col * 50}% ${row * 50}%`;
+        div.style.backgroundImage = "url('" + imgUrl + "')";
+        div.style.backgroundPosition = (col * 50) + '% ' + (row * 50) + '%';
         div.onclick = () => handleTap(index);
         board.appendChild(div);
       });
@@ -88,7 +87,7 @@
         board.classList.add('solved');
         document.getElementById('title').innerText = '✨ Секретное фото собрано!';
         document.getElementById('win-msg').style.display = 'block';
-        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
       }
     }
 
