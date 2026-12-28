@@ -14,10 +14,11 @@ let counter = 1;
 
 app.use(express.static(path.join(__dirname, 'public')));
 
+// 1-е фото
 app.get('/photo1/:shortId', async (req, res) => {
   try {
     const item = photosMap[req.params.shortId];
-    if (!item) return res.status(404).send('Фото устарело');
+    if (!item) return res.status(404).send('Не найдено');
     const fileLink = await bot.getFileLink(item.file1);
     const response = await fetch(fileLink);
     const buffer = await response.arrayBuffer();
@@ -28,10 +29,11 @@ app.get('/photo1/:shortId', async (req, res) => {
   }
 });
 
+// 2-е фото
 app.get('/photo2/:shortId', async (req, res) => {
   try {
     const item = photosMap[req.params.shortId];
-    if (!item) return res.status(404).send('Фото устарело');
+    if (!item) return res.status(404).send('Не найдено');
     const targetFile = item.file2 || item.file1;
     const fileLink = await bot.getFileLink(targetFile);
     const response = await fetch(fileLink);
@@ -43,6 +45,21 @@ app.get('/photo2/:shortId', async (req, res) => {
   }
 });
 
+// Голосовое сообщение или аудио
+app.get('/voice/:shortId', async (req, res) => {
+  try {
+    const item = photosMap[req.params.shortId];
+    if (!item || !item.voice) return res.status(404).send('Нет звука');
+    const fileLink = await bot.getFileLink(item.voice);
+    const response = await fetch(fileLink);
+    const buffer = await response.arrayBuffer();
+    res.set('Content-Type', 'audio/ogg');
+    res.send(Buffer.from(buffer));
+  } catch (e) {
+    res.status(404).send('Ошибка звука');
+  }
+});
+
 bot.onText(/\/start(.*)/, (msg, match) => {
   const param = match[1].trim();
 
@@ -50,9 +67,10 @@ bot.onText(/\/start(.*)/, (msg, match) => {
     const parts = param.slice(2).split('_');
     const shortId = parts[0];
     const mode = parts[1] || '20';
-    const gameUrl = appUrl + '/index.html?id=' + shortId + '&mode=' + mode;
+    const hasVoice = parts[2] || '0';
+    const gameUrl = appUrl + '/index.html?id=' + shortId + '&mode=' + mode + '&v=' + hasVoice;
 
-    return bot.sendMessage(msg.chat.id, '🎁 *Тебе прислали фото-сюрприз с секретом!*\n\nСобери мозаику, чтобы узнать, что прячется внутри:', {
+    return bot.sendMessage(msg.chat.id, '🎁 *Тебе прислали фото-сюрприз с секретом!*\n\nСобери мозаику, чтобы открыть всё, что спрятано внутри:', {
       parse_mode: 'Markdown',
       reply_markup: {
         inline_keyboard: [
@@ -66,45 +84,74 @@ bot.onText(/\/start(.*)/, (msg, match) => {
   bot.sendMessage(msg.chat.id, '📸 Отправь мне **1-е фото** (то, которое друг будет собирать в мозаике)!', { parse_mode: 'Markdown' });
 });
 
+// Принимаем 1-е и 2-е фото
 bot.on('photo', (msg) => {
   const chatId = msg.chat.id;
   const photos = msg.photo;
   const bestPhoto = photos[photos.length - 1];
 
-  if (!userDrafts[chatId]) {
-    userDrafts[chatId] = { file1: bestPhoto.file_id };
-    return bot.sendMessage(chatId, '✅ **1-е фото (обложка) принято!**\n\nТеперь отправь **2-е фото** — настоящий сюрприз, который откроется после сборки!\n*(Или нажми кнопку ниже, если сюрприз не нужен)*', {
+  if (!userDrafts[chatId] || userDrafts[chatId].step === 1) {
+    userDrafts[chatId] = { step: 2, file1: bestPhoto.file_id, file2: null, voice: null };
+    return bot.sendMessage(chatId, '✅ **1-е фото принято!**\n\nТеперь отправь **2-е фото** (сюрприз после сборки) или нажми кнопку ниже:', {
       parse_mode: 'Markdown',
       reply_markup: {
         inline_keyboard: [
-          [{ text: '➡️ Без 2-го фото (обычный пазл)', callback_data: 'skip_second' }]
+          [{ text: '➡️ Без 2-го фото', callback_data: 'skip_second' }]
         ]
       }
     });
   }
 
-  const shortId = String(counter++);
-  photosMap[shortId] = {
-    file1: userDrafts[chatId].file1,
-    file2: bestPhoto.file_id
-  };
-  delete userDrafts[chatId];
-
-  askDifficulty(chatId, shortId, true);
+  if (userDrafts[chatId].step === 2) {
+    userDrafts[chatId].file2 = bestPhoto.file_id;
+    userDrafts[chatId].step = 3;
+    return askVoice(chatId);
+  }
 });
 
-function askDifficulty(chatId, shortId, hasSecret) {
-  const title = hasSecret
-    ? '🔥 **Двойной сюрприз готов!** Выбери сложность:'
-    : '⚙️ **Выбери уровень сложности мозаики:**';
+// Принимаем голосовое сообщение или аудиофайл
+bot.on('message', (msg) => {
+  const chatId = msg.chat.id;
+  if (!userDrafts[chatId] || userDrafts[chatId].step !== 3) return;
 
-  bot.sendMessage(chatId, title, {
+  const audioObj = msg.voice || msg.audio;
+  if (audioObj) {
+    userDrafts[chatId].voice = audioObj.file_id;
+    finishDraftAndAskDifficulty(chatId);
+  }
+});
+
+function askVoice(chatId) {
+  bot.sendMessage(chatId, '🎙 **Теперь запиши голосовое сообщение** (удерживай микрофон внизу) или отправь аудио!\n\nОно прозвучит, когда друг соберёт мозаику:', {
     parse_mode: 'Markdown',
     reply_markup: {
       inline_keyboard: [
-        [{ text: '🟢 Лёгкий (9 кусочков)', callback_data: 'lvl_' + shortId + '_9' }],
-        [{ text: '🟡 Средний (20 кусочков)', callback_data: 'lvl_' + shortId + '_20' }],
-        [{ text: '🔴 Сложный (30 кусочков)', callback_data: 'lvl_' + shortId + '_30' }]
+        [{ text: '🔇 Без звука', callback_data: 'skip_voice' }]
+      ]
+    }
+  });
+}
+
+function finishDraftAndAskDifficulty(chatId) {
+  const draft = userDrafts[chatId];
+  if (!draft) return;
+
+  const shortId = String(counter++);
+  const hasVoice = draft.voice ? '1' : '0';
+  photosMap[shortId] = {
+    file1: draft.file1,
+    file2: draft.file2,
+    voice: draft.voice
+  };
+  delete userDrafts[chatId];
+
+  bot.sendMessage(chatId, '🔥 **Сюрприз готов!** Выбери сложность мозаики:', {
+    parse_mode: 'Markdown',
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: '🟢 Лёгкий (9 кусочков)', callback_data: 'lvl_' + shortId + '_9_' + hasVoice }],
+        [{ text: '🟡 Средний (20 кусочков)', callback_data: 'lvl_' + shortId + '_20_' + hasVoice }],
+        [{ text: '🔴 Сложный (30 кусочков)', callback_data: 'lvl_' + shortId + '_30_' + hasVoice }]
       ]
     }
   });
@@ -119,18 +166,21 @@ bot.on('callback_query', async (query) => {
 
     if (data === 'skip_second') {
       if (!userDrafts[chatId]) return;
-      const shortId = String(counter++);
-      photosMap[shortId] = { file1: userDrafts[chatId].file1, file2: null };
-      delete userDrafts[chatId];
-      return askDifficulty(chatId, shortId, false);
+      userDrafts[chatId].step = 3;
+      return askVoice(chatId);
+    }
+
+    if (data === 'skip_voice') {
+      return finishDraftAndAskDifficulty(chatId);
     }
 
     if (data.startsWith('lvl_')) {
       const parts = data.split('_');
       const shortId = parts[1];
       const mode = parts[2];
+      const hasVoice = parts[3] || '0';
       const domain = ['t', 'me'].join('.');
-      const botLink = 'https://' + domain + '/my_photo_puzirki_bot?start=p_' + shortId + '_' + mode;
+      const botLink = 'https://' + domain + '/my_photo_puzirki_bot?start=p_' + shortId + '_' + mode + '_' + hasVoice;
 
       await bot.editMessageText(
         '🎁 Фото-мозаика (' + mode + ' шт.) готова!\n\nПерешли это сообщение другу или отправь ему ссылку:\n' + botLink,
