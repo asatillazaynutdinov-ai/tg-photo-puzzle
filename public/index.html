@@ -127,12 +127,25 @@
 
   <script>
     const tg = window.Telegram ? window.Telegram.WebApp : null;
-    if (tg) tg.expand();
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
 
     const params = new URLSearchParams(window.location.search);
-    const fileId = params.get('id');
-    const mode = parseInt(params.get('mode')) || 20;
-    const hasVoice = params.get('v') === '1';
+    let fileId = params.get('id');
+    let mode = parseInt(params.get('mode')) || 20;
+    let hasVoice = params.get('v') === '1';
+
+    if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) {
+      const startParam = tg.initDataUnsafe.start_param;
+      if (startParam.startsWith('p_')) {
+        const parts = startParam.slice(2).split('_');
+        fileId = parts[0];
+        mode = parseInt(parts[1]) || 20;
+        hasVoice = parts[2] === '1';
+      }
+    }
 
     const img1Url = '/photo1/' + fileId;
     const img2Url = '/photo2/' + fileId;
