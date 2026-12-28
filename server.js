@@ -1,6 +1,7 @@
 const express = require('express');
 const TelegramBot = require('node-telegram-bot-api');
 const path = require('path');
+const fs = require('fs');
 
 const token = process.env.BOT_TOKEN;
 const appUrl = process.env.APP_URL;
@@ -8,15 +9,23 @@ const appUrl = process.env.APP_URL;
 const bot = new TelegramBot(token, { polling: true });
 const app = express();
 
-const photosMap = {};
+// Файл для сохранения мозаик
+const DB_FILE = path.join(__dirname, 'db.json');
+let db = { counter: 1, items: {} };
+if (fs.existsSync(DB_FILE)) {
+  try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch (e) {}
+}
+function saveDb() {
+  try { fs.writeFileSync(DB_FILE, JSON.stringify(db)); } catch (e) {}
+}
+
 const userDrafts = {};
-let counter = 1;
 
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/photo1/:shortId', async (req, res) => {
   try {
-    const item = photosMap[req.params.shortId];
+    const item = db.items[req.params.shortId];
     if (!item) return res.status(404).send('Не найдено');
     const fileLink = await bot.getFileLink(item.file1);
     const response = await fetch(fileLink);
@@ -30,7 +39,7 @@ app.get('/photo1/:shortId', async (req, res) => {
 
 app.get('/photo2/:shortId', async (req, res) => {
   try {
-    const item = photosMap[req.params.shortId];
+    const item = db.items[req.params.shortId];
     if (!item) return res.status(404).send('Не найдено');
     const targetFile = item.file2 || item.file1;
     const fileLink = await bot.getFileLink(targetFile);
@@ -45,7 +54,7 @@ app.get('/photo2/:shortId', async (req, res) => {
 
 app.get('/voice/:shortId', async (req, res) => {
   try {
-    const item = photosMap[req.params.shortId];
+    const item = db.items[req.params.shortId];
     if (!item || !item.voice) return res.status(404).send('Нет звука');
     const fileLink = await bot.getFileLink(item.voice);
     const response = await fetch(fileLink);
@@ -67,7 +76,7 @@ bot.onText(/\/start(.*)/, (msg, match) => {
     const hasVoice = parts[2] || '0';
     const gameUrl = appUrl + '/index.html?id=' + shortId + '&mode=' + mode + '&v=' + hasVoice;
 
-    return bot.sendMessage(msg.chat.id, '🎁 *Тебе прислали фото-сюрприз с секретом!*\n\nСобери мозаику, чтобы открыть всё, что спрятано внутри:', {
+    return bot.sendMessage(msg.chat.id, '🎁 *Тебе прислали фото-сюрприз с секретом!*\n\nНажимай кнопку ниже столько раз, сколько захочешь:', {
       parse_mode: 'Markdown',
       reply_markup: {
         inline_keyboard: [
@@ -131,13 +140,14 @@ function finishDraftAndAskDifficulty(chatId) {
   const draft = userDrafts[chatId];
   if (!draft) return;
 
-  const shortId = String(counter++);
+  const shortId = String(db.counter++);
   const hasVoice = draft.voice ? '1' : '0';
-  photosMap[shortId] = {
+  db.items[shortId] = {
     file1: draft.file1,
     file2: draft.file2,
     voice: draft.voice
   };
+  saveDb();
   delete userDrafts[chatId];
 
   bot.sendMessage(chatId, '🔥 **Сюрприз готов!** Выбери сложность мозаики:', {
@@ -152,7 +162,6 @@ function finishDraftAndAskDifficulty(chatId) {
   });
 }
 
-// Обработка отправки другу в один клик (Inline Mode)
 bot.on('inline_query', (query) => {
   const code = query.query.trim();
   if (!code.startsWith('p_')) return;
@@ -165,7 +174,7 @@ bot.on('inline_query', (query) => {
   bot.answerInlineQuery(query.id, [
     {
       type: 'article',
-      id: code,
+      id: code + '_' + Date.now(),
       title: '🎁 Отправить фото-мозаику (' + mode + ' шт.)',
       description: 'Нажми сюда, чтобы отправить сюрприз в этот чат',
       input_message_content: {
@@ -208,7 +217,7 @@ bot.on('callback_query', async (query) => {
       const botLink = 'https://' + domain + '/my_photo_puzirki_bot?start=' + code;
 
       await bot.editMessageText(
-        '🎁 *Фото-мозаика (' + mode + ' шт.) готова!*\n\nНажми кнопку **«🚀 Отправить другу»** ниже и выбери кому скинуть:',
+        '🎁 *Фото-мозаика (' + mode + ' шт.) готова!*\n\nНажми **«🚀 Отправить другу»** — можно отправлять разным друзьям сколько угодно раз!',
         {
           chat_id: chatId,
           message_id: query.message.message_id,
