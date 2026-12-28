@@ -9,7 +9,6 @@ const appUrl = process.env.APP_URL;
 const bot = new TelegramBot(token, { polling: true });
 const app = express();
 
-// Файл для сохранения мозаик
 const DB_FILE = path.join(__dirname, 'db.json');
 let db = { counter: 1, items: {} };
 if (fs.existsSync(DB_FILE)) {
@@ -19,7 +18,6 @@ function saveDb() {
   try { fs.writeFileSync(DB_FILE, JSON.stringify(db)); } catch (e) {}
 }
 
-// Встроенные базовые картинки (работают всегда без интернета и чужих сайтов)
 const BASE_PHOTOS = {
   gift: {
     name: '🎁 Подарочная коробка',
@@ -40,8 +38,8 @@ const userDrafts = {};
 app.use(express.static(path.join(__dirname, 'public')));
 
 async function sendPhotoByIdOrBase(res, fileOrBase) {
-  if (fileOrBase && fileOrBase.startsWith('base:')) {
-    const key = fileOrBase.slice(5);
+  if (!fileOrBase || fileOrBase.startsWith('base:')) {
+    const key = fileOrBase ? fileOrBase.slice(5) : 'gift';
     const baseItem = BASE_PHOTOS[key] || BASE_PHOTOS.gift;
     res.set('Content-Type', 'image/svg+xml');
     return res.send(baseItem.svg);
@@ -56,21 +54,21 @@ async function sendPhotoByIdOrBase(res, fileOrBase) {
 app.get('/photo1/:shortId', async (req, res) => {
   try {
     const item = db.items[req.params.shortId];
-    if (!item) return res.status(404).send('Не найдено');
+    if (!item) return sendPhotoByIdOrBase(res, 'base:gift');
     await sendPhotoByIdOrBase(res, item.file1);
   } catch (e) {
-    res.status(404).send('Ошибка');
+    sendPhotoByIdOrBase(res, 'base:gift');
   }
 });
 
 app.get('/photo2/:shortId', async (req, res) => {
   try {
     const item = db.items[req.params.shortId];
-    if (!item) return res.status(404).send('Не найдено');
+    if (!item) return sendPhotoByIdOrBase(res, 'base:love');
     const targetFile = item.file2 || item.file1;
     await sendPhotoByIdOrBase(res, targetFile);
   } catch (e) {
-    res.status(404).send('Ошибка');
+    sendPhotoByIdOrBase(res, 'base:love');
   }
 });
 
@@ -272,3 +270,4 @@ bot.on('callback_query', async (query) => {
     }
 
     if (data === 'skip_voice') {
+      return finishDraftAndAskDifficulty(chatId);
