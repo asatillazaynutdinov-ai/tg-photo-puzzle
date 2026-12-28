@@ -111,13 +111,13 @@ function sendStep2Prompt(chatId) {
 }
 
 bot.onText(/\/start(.*)/, (msg, match) => {
-  const param = match[1].trim();
+  const param = match.at(1).trim();
 
   if (param.startsWith('p_')) {
     const parts = param.slice(2).split('_');
-    const shortId = parts[0];
-    const mode = parts[1] || '20';
-    const hasVoice = parts[2] || '0';
+    const shortId = parts.at(0);
+    const mode = parts.at(1) || '20';
+    const hasVoice = parts.at(2) || '0';
     const gameUrl = appUrl + '/index.html?id=' + shortId + '&mode=' + mode + '&v=' + hasVoice;
 
     return bot.sendMessage(msg.chat.id, '🎁 *Тебе прислали фото-сюрприз с секретом!*\n\nНажми кнопку ниже, чтобы собрать мозаику:', {
@@ -135,8 +135,7 @@ bot.onText(/\/start(.*)/, (msg, match) => {
 
 bot.on('photo', (msg) => {
   const chatId = msg.chat.id;
-  const photos = msg.photo;
-  const bestPhoto = photos[photos.length - 1];
+  const bestPhoto = msg.photo.at(-1);
 
   if (!userDrafts[chatId] || userDrafts[chatId].step === 1) {
     userDrafts[chatId] = { step: 2, file1: bestPhoto.file_id, file2: null, voice: null };
@@ -203,7 +202,7 @@ bot.on('inline_query', (query) => {
   if (!code.startsWith('p_')) return;
 
   const parts = code.slice(2).split('_');
-  const mode = parts[1] || '20';
+  const mode = parts.at(1) || '20';
   const domain = ['t', 'me'].join('.');
   const directAppLink = 'https://' + domain + '/my_photo_puzirki_bot/app?startapp=' + code;
 
@@ -246,8 +245,8 @@ bot.on('callback_query', async (query) => {
 
     if (data.startsWith('setbase_')) {
       const parts = data.split('_');
-      const targetStep = parts[1];
-      const key = parts[2];
+      const targetStep = parts.at(1);
+      const key = parts.at(2);
       if (!BASE_PHOTOS[key]) return;
 
       if (targetStep === '1') {
@@ -271,3 +270,5 @@ bot.on('callback_query', async (query) => {
 
     if (data === 'skip_voice') {
       return finishDraftAndAskDifficulty(chatId);
+    }
+
