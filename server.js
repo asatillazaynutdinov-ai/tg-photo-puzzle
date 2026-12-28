@@ -19,22 +19,34 @@ function saveDb() {
   try { fs.writeFileSync(DB_FILE, JSON.stringify(db)); } catch (e) {}
 }
 
-// Базовые фото (прямые ссылки на картинки)
+// Встроенные базовые картинки (работают всегда без интернета и чужих сайтов)
 const BASE_PHOTOS = {
-  gift: { name: '🎁 Подарочная коробка', url: 'https://unsplash.com' },
-  love: { name: '❤️ Сердечки / Романтика', url: 'https://unsplash.com' },
-  cat:  { name: '🐱 Милый котик', url: 'https://unsplash.com' }
+  gift: {
+    name: '🎁 Подарочная коробка',
+    svg: '<svg xmlns="http://w3.org" width="540" height="960" viewBox="0 0 540 960"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff007f"/><stop offset="100%" stop-color="#7000ff"/></linearGradient></defs><rect width="540" height="960" fill="url(#g)"/><text x="50%" y="46%" font-size="180" text-anchor="middle" dominant-baseline="middle">🎁</text><text x="50%" y="62%" font-size="38" fill="#ffffff" font-family="sans-serif" font-weight="bold" text-anchor="middle">СЕКРЕТНЫЙ ПОДАРОК</text></svg>'
+  },
+  love: {
+    name: '❤️ Сердечки / Романтика',
+    svg: '<svg xmlns="http://w3.org" width="540" height="960" viewBox="0 0 540 960"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff416c"/><stop offset="100%" stop-color="#ff4b2b"/></linearGradient></defs><rect width="540" height="960" fill="url(#g)"/><text x="50%" y="46%" font-size="180" text-anchor="middle" dominant-baseline="middle">❤️</text><text x="50%" y="62%" font-size="38" fill="#ffffff" font-family="sans-serif" font-weight="bold" text-anchor="middle">СЮРПРИЗ ДЛЯ ТЕБЯ</text></svg>'
+  },
+  cat: {
+    name: '🐱 Милый котик',
+    svg: '<svg xmlns="http://w3.org" width="540" height="960" viewBox="0 0 540 960"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#00c6ff"/><stop offset="100%" stop-color="#0072ff"/></linearGradient></defs><rect width="540" height="960" fill="url(#g)"/><text x="50%" y="46%" font-size="180" text-anchor="middle" dominant-baseline="middle">🐱</text><text x="50%" y="62%" font-size="38" fill="#ffffff" font-family="sans-serif" font-weight="bold" text-anchor="middle">СОБЕРИ МЕНЯ!</text></svg>'
+  }
 };
 
 const userDrafts = {};
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-async function sendPhotoByIdOrUrl(res, fileOrUrl) {
-  let finalUrl = fileOrUrl;
-  if (!fileOrUrl.startsWith('http')) {
-    finalUrl = await bot.getFileLink(fileOrUrl);
+async function sendPhotoByIdOrBase(res, fileOrBase) {
+  if (fileOrBase && fileOrBase.startsWith('base:')) {
+    const key = fileOrBase.slice(5);
+    const baseItem = BASE_PHOTOS[key] || BASE_PHOTOS.gift;
+    res.set('Content-Type', 'image/svg+xml');
+    return res.send(baseItem.svg);
   }
+  const finalUrl = await bot.getFileLink(fileOrBase);
   const response = await fetch(finalUrl);
   const buffer = await response.arrayBuffer();
   res.set('Content-Type', 'image/jpeg');
@@ -45,7 +57,7 @@ app.get('/photo1/:shortId', async (req, res) => {
   try {
     const item = db.items[req.params.shortId];
     if (!item) return res.status(404).send('Не найдено');
-    await sendPhotoByIdOrUrl(res, item.file1);
+    await sendPhotoByIdOrBase(res, item.file1);
   } catch (e) {
     res.status(404).send('Ошибка');
   }
@@ -56,7 +68,7 @@ app.get('/photo2/:shortId', async (req, res) => {
     const item = db.items[req.params.shortId];
     if (!item) return res.status(404).send('Не найдено');
     const targetFile = item.file2 || item.file1;
-    await sendPhotoByIdOrUrl(res, targetFile);
+    await sendPhotoByIdOrBase(res, targetFile);
   } catch (e) {
     res.status(404).send('Ошибка');
   }
@@ -195,7 +207,6 @@ bot.on('inline_query', (query) => {
   const parts = code.slice(2).split('_');
   const mode = parts[1] || '20';
   const domain = ['t', 'me'].join('.');
-  // Открытие в 1 нажатие через Mini App
   const directAppLink = 'https://' + domain + '/my_photo_puzirki_bot/app?startapp=' + code;
 
   bot.answerInlineQuery(query.id, [
@@ -239,17 +250,16 @@ bot.on('callback_query', async (query) => {
       const parts = data.split('_');
       const targetStep = parts[1];
       const key = parts[2];
-      const selected = BASE_PHOTOS[key];
-      if (!selected) return;
+      if (!BASE_PHOTOS[key]) return;
 
       if (targetStep === '1') {
-        userDrafts[chatId] = { step: 2, file1: selected.url, file2: null, voice: null };
+        userDrafts[chatId] = { step: 2, file1: 'base:' + key, file2: null, voice: null };
         return sendStep2Prompt(chatId);
       }
 
       if (targetStep === '2') {
         if (!userDrafts[chatId]) return;
-        userDrafts[chatId].file2 = selected.url;
+        userDrafts[chatId].file2 = 'base:' + key;
         userDrafts[chatId].step = 3;
         return askVoice(chatId);
       }
@@ -262,39 +272,3 @@ bot.on('callback_query', async (query) => {
     }
 
     if (data === 'skip_voice') {
-      return finishDraftAndAskDifficulty(chatId);
-    }
-
-    if (data.startsWith('lvl_')) {
-      const parts = data.split('_');
-      const shortId = parts[1];
-      const mode = parts[2];
-      const hasVoice = parts[3] || '0';
-      const code = 'p_' + shortId + '_' + mode + '_' + hasVoice;
-      const domain = ['t', 'me'].join('.');
-      const directAppLink = 'https://' + domain + '/my_photo_puzirki_bot/app?startapp=' + code;
-
-      await bot.editMessageText(
-        '🎁 *Фото-мозаика (' + mode + ' шт.) готова!*\n\nНажми **«🚀 Отправить другу»** — игра откроется у него в 1 нажатие!',
-        {
-          chat_id: chatId,
-          message_id: query.message.message_id,
-          parse_mode: 'Markdown',
-          reply_markup: {
-            inline_keyboard: [
-              [{ text: '🚀 Отправить другу в 1 клик', switch_inline_query: code }],
-              [{ text: '👀 Проверить самому', url: directAppLink }]
-            ]
-          }
-        }
-      );
-    }
-  } catch (err) {
-    console.error(err);
-  }
-});
-
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log('Сервер запущен на порту ' + PORT);
-});
