@@ -28,9 +28,7 @@ function escapeXml(str) {
 
 function makeSvg(c1, c2, emoji, label) {
   const ns = ['http', '://', 'www.w3.org', '/2000/svg'].join('');
-  const safeEmoji = escapeXml(emoji);
-  const safeLabel = escapeXml(label);
-  return '<svg xmlns="' + ns + '" width="540" height="960" viewBox="0 0 540 960"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="' + c1 + '"/><stop offset="100%" stop-color="' + c2 + '"/></linearGradient></defs><rect width="540" height="960" fill="url(#g)"/><text x="50%" y="46%" font-size="180" text-anchor="middle" dominant-baseline="middle">' + safeEmoji + '</text><text x="50%" y="62%" font-size="38" fill="#ffffff" font-family="sans-serif" font-weight="bold" text-anchor="middle">' + safeLabel + '</text></svg>';
+  return '<svg xmlns="' + ns + '" width="540" height="960" viewBox="0 0 540 960"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="' + c1 + '"/><stop offset="100%" stop-color="' + c2 + '"/></linearGradient></defs><rect width="540" height="960" fill="url(#g)"/><text x="50%" y="46%" font-size="180" text-anchor="middle" dominant-baseline="middle">' + escapeXml(emoji) + '</text><text x="50%" y="62%" font-size="38" fill="#ffffff" font-family="sans-serif" font-weight="bold" text-anchor="middle">' + escapeXml(label) + '</text></svg>';
 }
 
 const BASE_PHOTOS = {
@@ -107,22 +105,22 @@ app.get('/voice/:shortId', async (req, res) => {
     res.status(404).send('Ошибка звука');
   }
 });
-
 function sendWelcomeAndStep1(chatId) {
   delete userDrafts[chatId];
   const text =
-    '👋 *Привет! Я бот для создания фото-сюрпризов в виде мозаики!*\n\n' +
-    '🧩 *Как это работает:*\n' +
-    '1️⃣ Ты отправляешь **1-е фото, стикер или смайлик** — друг будет собирать его из кусочков.\n' +
-    '2️⃣ Добавляешь **2-е фото / стикер / смайлик** и **голосовое сообщение** — они откроются в награду после сборки!\n' +
-    '3️⃣ Отправляешь готовую игру другу в **1 нажатие** прямо в чат.\n\n' +
-    '👇 *Начнём! Отправь мне 1-е фото, стикер или смайлик (или выбери готовую картинку):*';
+    '👋 *Привет! Я бот для создания фото-сюрпризов и мини-игр!*\n\n' +
+    '🧩 *Как сделать мозаику:*\n' +
+    '1️⃣ Отправь **1-е фото, стикер или смайлик** — друг будет собирать его из кусочков.\n' +
+    '2️⃣ Добавь **2-е фото / стикер / смайлик** и **голосовое** — они откроются после сборки!\n' +
+    '3️⃣ Отправь игру другу в **1 нажатие**.\n\n' +
+    '🎹 *Или нажми кнопку ниже, чтобы сыграть в Kpop Piano!*';
 
   bot.sendMessage(chatId, text, {
     parse_mode: 'Markdown',
     reply_markup: {
       inline_keyboard: [
-        [{ text: '🖼 Выбрать базовое фото', callback_data: 'choosebase-1' }]
+        [{ text: '🖼 Выбрать базовое фото для мозаики', callback_data: 'choosebase-1' }],
+        [{ text: '🎹 Играть в Kpop Piano', web_app: { url: appUrl + '/piano.html' } }]
       ]
     }
   });
@@ -139,6 +137,15 @@ function sendStep2Prompt(chatId) {
     }
   });
 }
+
+bot.onText(/\/piano/, (msg) => {
+  bot.sendMessage(msg.chat.id, '🎹 *Kpop Piano Tiles готова!* Нажми кнопку ниже:', {
+    parse_mode: 'Markdown',
+    reply_markup: {
+      inline_keyboard: [[{ text: '▶ Запустить Kpop Piano', web_app: { url: appUrl + '/piano.html' } }]]
+    }
+  });
+});
 
 bot.onText(/\/start(.*)/, (msg, match) => {
   const param = (match.at(1) || '').trim();
@@ -172,12 +179,10 @@ bot.on('photo', (msg) => {
 
 bot.on('message', (msg) => {
   const chatId = msg.chat.id;
-
   if (msg.sticker) {
     const isAnimated = msg.sticker.is_animated || msg.sticker.is_video;
     const thumb = msg.sticker.thumbnail || msg.sticker.thumb;
     const stickerFileId = (isAnimated && thumb) ? thumb.file_id : msg.sticker.file_id;
-
     if (!userDrafts[chatId] || userDrafts[chatId].step === 1) {
       userDrafts[chatId] = { step: 2, file1: stickerFileId, file2: null, voice: null };
       return sendStep2Prompt(chatId);
@@ -188,7 +193,6 @@ bot.on('message', (msg) => {
       return askVoice(chatId);
     }
   }
-
   if (msg.text && !msg.text.startsWith('/')) {
     const cleanText = msg.text.trim();
     if (!userDrafts[chatId] || userDrafts[chatId].step === 1) {
@@ -201,7 +205,6 @@ bot.on('message', (msg) => {
       return askVoice(chatId);
     }
   }
-
   if (!userDrafts[chatId] || userDrafts[chatId].step !== 3) return;
   const audioObj = msg.voice || msg.audio;
   if (audioObj) {
@@ -261,3 +264,65 @@ bot.on('callback_query', async (query) => {
   const chatId = query.message.chat.id;
   const data = query.data;
   try {
+    await bot.answerCallbackQuery(query.id);
+    if (data === 'choosebase-1' || data === 'choosebase-2') {
+      const targetStep = data === 'choosebase-1' ? '1' : '2';
+      const buttons = Object.keys(BASE_PHOTOS).map((key) => [{ text: BASE_PHOTOS[key].name, callback_data: 'setbase-' + targetStep + '-' + key }]);
+      return bot.sendMessage(chatId, '🖼 **Выбери картинку:**', { parse_mode: 'Markdown', reply_markup: { inline_keyboard: buttons } });
+    }
+    if (data.startsWith('setbase-')) {
+      const parts = data.split('-');
+      const targetStep = parts.at(1);
+      const key = parts.at(2);
+      if (!BASE_PHOTOS[key]) return;
+      if (targetStep === '1') {
+        userDrafts[chatId] = { step: 2, file1: 'base:' + key, file2: null, voice: null };
+        return sendStep2Prompt(chatId);
+      }
+      if (targetStep === '2') {
+        if (!userDrafts[chatId]) return;
+        userDrafts[chatId].file2 = 'base:' + key;
+        userDrafts[chatId].step = 3;
+        return askVoice(chatId);
+      }
+    }
+    if (data === 'skipsecond') {
+      if (!userDrafts[chatId]) return;
+      userDrafts[chatId].step = 3;
+      return askVoice(chatId);
+    }
+    if (data === 'skipvoice') {
+      return finishDraftAndAskDifficulty(chatId);
+    }
+    if (data.startsWith('lvl-')) {
+      const parts = data.split('-');
+      const shortId = parts.at(1);
+      const mode = parts.at(2);
+      const hasVoice = parts.at(3) || '0';
+      const code = 'p-' + shortId + '-' + mode + '-' + hasVoice;
+      const domain = ['t', 'me'].join('.');
+      const directAppLink = 'https://' + domain + '/my_photo_puzirki_bot/app?startapp=' + code;
+      await bot.editMessageText(
+        '🎁 *Фото-мозаика (' + mode + ' шт.) готова!*\n\nНажми **«🚀 Отправить другу»** — игра откроется у него в 1 нажатие!',
+        {
+          chat_id: chatId,
+          message_id: query.message.message_id,
+          parse_mode: 'Markdown',
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: '🚀 Отправить другу в 1 клик', switch_inline_query: code }],
+              [{ text: '👀 Проверить самому', url: directAppLink }]
+            ]
+          }
+        }
+      );
+    }
+  } catch (err) {
+    console.error(err);
+  }
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log('Сервер запущен на порту ' + PORT);
+});
