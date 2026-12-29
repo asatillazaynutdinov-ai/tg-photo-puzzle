@@ -13,7 +13,6 @@
       color: #fff; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       height: 100vh; overflow: hidden; display: flex; flex-direction: column;
     }
-    /* Анимированная сетка на фоне */
     #bg-glow {
       position: fixed; inset: 0; pointer-events: none; z-index: 0;
       background-image: linear-gradient(rgba(0, 229, 255, 0.06) 1px, transparent 1px),
@@ -174,25 +173,19 @@
 
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
-    // Партии Billie Jean: культовый бас + вокальная линия (куплет и припев)
-    const bassLine = [185.00, 138.59, 164.81, 185.00, 164.81, 138.59, 123.47, 138.59];
-    const vocalLead = [
-      // Вступление (инструментал)
+    const bassLine = new Array(185.00, 138.59, 164.81, 185.00, 164.81, 138.59, 123.47, 138.59);
+    const vocalLead = new Array(
       369.99, 0, 329.63, 0, 369.99, 0, 329.63, 0,
-      // Куплет ("She was more like a beauty queen...")
       369.99, 329.63, 369.99, 440.00, 493.88, 440.00, 369.99, 329.63,
       369.99, 329.63, 369.99, 440.00, 493.88, 440.00, 369.99, 329.63,
-      // Припев ("Billie Jean is not my lover...")
       554.37, 493.88, 440.00, 493.88, 554.37, 493.88, 440.00, 369.99,
       440.00, 369.99, 329.63, 369.99, 440.00, 369.99, 329.63, 277.18
-    ];
+    );
     let stepIndex = 0;
 
-    // Генератор ударных (бочка и снэйр для плотного бита)
     function playDrum(isSnare) {
       const now = audioCtx.currentTime;
       if (!isSnare) {
-        // Бочка (Kick)
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = 'sine';
@@ -205,7 +198,6 @@
         osc.start(now);
         osc.stop(now + 0.16);
       } else {
-        // Рабочий барабан (Snare)
         const bufferSize = audioCtx.sampleRate * 0.12;
         const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
         const data = buffer.getChannelData(0);
@@ -225,18 +217,28 @@
       }
     }
 
-    // Многослойный звук: Бас + Вокальный синтезатор с вибрато + Бит
     function playFullTrackStep() {
       if (audioCtx.state === 'suspended') audioCtx.resume();
       const now = audioCtx.currentTime;
 
-      // 1. Бит на каждый удар
       playDrum(stepIndex % 2 === 1);
 
-      // 2. Культовый бас Billie Jean
-      const bassFreq = bassLine[stepIndex % bassLine.length];
+      const bassFreq = bassLine.at(stepIndex % bassLine.length);
       const bassOsc = audioCtx.createOscillator();
       const bassGain = audioCtx.createGain();
       bassOsc.type = 'sawtooth';
       bassOsc.frequency.setValueAtTime(bassFreq, now);
       bassGain.gain.setValueAtTime(0.22, now);
+      bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      bassOsc.connect(bassGain);
+      bassGain.connect(audioCtx.destination);
+      bassOsc.start(now);
+      bassOsc.stop(now + 0.35);
+
+      const leadFreq = vocalLead.at(stepIndex % vocalLead.length);
+      if (leadFreq > 0) {
+        const leadOsc = audioCtx.createOscillator();
+        const lfo = audioCtx.createOscillator();
+        const lfoGain = audioCtx.createGain();
+        const leadGain = audioCtx.createGain();
+
