@@ -18,9 +18,19 @@ function saveDb() {
   try { fs.writeFileSync(DB_FILE, JSON.stringify(db)); } catch (e) {}
 }
 
+function escapeXml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function makeSvg(c1, c2, emoji, label) {
   const ns = ['http', '://', 'www.w3.org', '/2000/svg'].join('');
-  return '<svg xmlns="' + ns + '" width="540" height="960" viewBox="0 0 540 960"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="' + c1 + '"/><stop offset="100%" stop-color="' + c2 + '"/></linearGradient></defs><rect width="540" height="960" fill="url(#g)"/><text x="50%" y="46%" font-size="180" text-anchor="middle" dominant-baseline="middle">' + emoji + '</text><text x="50%" y="62%" font-size="38" fill="#ffffff" font-family="sans-serif" font-weight="bold" text-anchor="middle">' + label + '</text></svg>';
+  const safeEmoji = escapeXml(emoji);
+  const safeLabel = escapeXml(label);
+  return '<svg xmlns="' + ns + '" width="540" height="960" viewBox="0 0 540 960"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="' + c1 + '"/><stop offset="100%" stop-color="' + c2 + '"/></linearGradient></defs><rect width="540" height="960" fill="url(#g)"/><text x="50%" y="46%" font-size="180" text-anchor="middle" dominant-baseline="middle">' + safeEmoji + '</text><text x="50%" y="62%" font-size="38" fill="#ffffff" font-family="sans-serif" font-weight="bold" text-anchor="middle">' + safeLabel + '</text></svg>';
 }
 
 const BASE_PHOTOS = {
@@ -28,6 +38,14 @@ const BASE_PHOTOS = {
   love: { name: '❤️ Сердечки / Романтика', svg: makeSvg('#ff416c', '#ff4b2b', '❤️', 'СЮРПРИЗ ДЛЯ ТЕБЯ') },
   cat:  { name: '🐱 Милый котик', svg: makeSvg('#00c6ff', '#0072ff', '🐱', 'СОБЕРИ МЕНЯ!') }
 };
+
+const EMOJI_GRADIENTS = [
+  ['#ff007f', '#7000ff'],
+  ['#ff416c', '#ff4b2b'],
+  ['#00c6ff', '#0072ff'],
+  ['#11998e', '#38ef7d'],
+  ['#f7971e', '#ffd200']
+];
 
 const userDrafts = {};
 app.use(express.static(path.join(__dirname, 'public')));
@@ -38,6 +56,15 @@ async function sendPhotoByIdOrBase(res, fileOrBase) {
     const baseItem = BASE_PHOTOS[key] || BASE_PHOTOS.gift;
     res.set('Content-Type', 'image/svg+xml');
     return res.send(baseItem.svg);
+  }
+  if (fileOrBase.startsWith('emoji:')) {
+    const raw = fileOrBase.slice(6).trim();
+    const parts = raw.split(/\s+/);
+    const bigEmoji = parts.at(0) || '🎁';
+    const subText = parts.slice(1).join(' ').slice(0, 24) || 'СЮРПРИЗ!';
+    const colors = EMOJI_GRADIENTS.at(raw.length % EMOJI_GRADIENTS.length);
+    res.set('Content-Type', 'image/svg+xml');
+    return res.send(makeSvg(colors.at(0), colors.at(1), bigEmoji, subText));
   }
   const finalUrl = await bot.getFileLink(fileOrBase);
   const response = await fetch(finalUrl);
@@ -82,14 +109,14 @@ app.get('/voice/:shortId', async (req, res) => {
 });
 function sendStep1Prompt(chatId) {
   delete userDrafts[chatId];
-  bot.sendMessage(chatId, '📸 Отправь мне **1-е фото** (то, которое друг будет собирать в мозаике) или выбери базовое:', {
+  bot.sendMessage(chatId, '📸 Отправь **1-е фото** или **любой смайлик** (можно с подписью, например: `🎂 С днём рождения!`) или выбери базовое:', {
     parse_mode: 'Markdown',
     reply_markup: { inline_keyboard: [[{ text: '🖼 Выбрать базовое фото', callback_data: 'choosebase-1' }]] }
   });
 }
 
 function sendStep2Prompt(chatId) {
-  bot.sendMessage(chatId, '✅ **1-е фото принято!**\n\nТеперь отправь **2-е фото** (сюрприз после сборки) или выбери вариант ниже:', {
+  bot.sendMessage(chatId, '✅ **1-й элемент принят!**\n\nТеперь отправь **2-е фото** или **смайлик** (сюрприз после сборки) или нажми кнопку ниже:', {
     parse_mode: 'Markdown',
     reply_markup: {
       inline_keyboard: [
@@ -132,6 +159,22 @@ bot.on('photo', (msg) => {
 
 bot.on('message', (msg) => {
   const chatId = msg.chat.id;
+
+  // Приём текста / смайликов на 1-м или 2-м шаге
+  if (msg.text && !msg.text.startsWith('/')) {
+    const cleanText = msg.text.trim();
+    if (!userDrafts[chatId] || userDrafts[chatId].step === 1) {
+      userDrafts[chatId] = { step: 2, file1: 'emoji:' + cleanText, file2: null, voice: null };
+      return sendStep2Prompt(chatId);
+    }
+    if (userDrafts[chatId].step === 2) {
+      userDrafts[chatId].file2 = 'emoji:' + cleanText;
+      userDrafts[chatId].step = 3;
+      return askVoice(chatId);
+    }
+  }
+
+  // Приём голосового на 3-м шаге
   if (!userDrafts[chatId] || userDrafts[chatId].step !== 3) return;
   const audioObj = msg.voice || msg.audio;
   if (audioObj) {
