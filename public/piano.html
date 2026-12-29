@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Kpop Piano Tiles</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; padding: 0;
+      background: linear-gradient(180deg, #1a0b2e 0%, #3b1d6e 50%, #16213e 100%);
+      color: #fff; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      height: 100vh; overflow: hidden; display: flex; flex-direction: column;
+    }
+    #hud {
+      position: absolute; top: 15px; width: 100%; text-align: center; z-index: 10; pointer-events: none;
+    }
+    #score {
+      font-size: 46px; font-weight: 900;
+      text-shadow: 0 0 20px #00e5ff, 0 4px 10px rgba(0,0,0,0.6);
+    }
+    #combo {
+      font-size: 16px; font-weight: 800; color: #ff007f; letter-spacing: 1px;
+      text-transform: uppercase; height: 22px; transition: transform 0.1s;
+    }
+    #game-area {
+      position: relative; flex: 1; width: 100%; max-width: 480px; margin: 0 auto;
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      border-left: 1px solid rgba(255,255,255,0.1);
+      border-right: 1px solid rgba(255,255,255,0.1);
+    }
+    .lane {
+      border-right: 1px solid rgba(255,255,255,0.12);
+      position: relative; height: 100%;
+    }
+    .lane:last-child { border-right: none; }
+    #hit-line {
+      position: absolute; bottom: 18%; width: 100%; height: 4px;
+      background: linear-gradient(90deg, transparent, #00e5ff, #ff007f, transparent);
+      box-shadow: 0 0 15px #00e5ff; pointer-events: none; z-index: 5;
+    }
+    .tile {
+      position: absolute; width: 92%; left: 4%; height: 135px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #00e5ff 0%, #7000ff 100%);
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.7), inset 0 2px 5px rgba(255,255,255,0.6);
+      cursor: pointer; z-index: 4;
+    }
+    .tile.hit {
+      background: linear-gradient(180deg, #ff007f 0%, #ffd700 100%);
+      opacity: 0; transform: scale(1.15); transition: all 0.15s ease-out;
+    }
+    #overlay {
+      position: fixed; inset: 0; background: rgba(13, 8, 28, 0.88);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 20; text-align: center; padding: 20px;
+    }
+    h1 {
+      font-size: 32px; margin: 0 0 10px;
+      background: linear-gradient(90deg, #00e5ff, #ff007f);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    p { color: #ccc; margin: 0 0 25px; font-size: 15px; }
+    button {
+      background: linear-gradient(90deg, #ff007f, #7000ff);
+      color: #fff; border: none; padding: 15px 40px; border-radius: 30px;
+      font-size: 18px; font-weight: bold; cursor: pointer;
+      box-shadow: 0 6px 25px rgba(255, 0, 127, 0.6);
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div id="score">0</div>
+    <div id="combo"></div>
+  </div>
+
+  <div id="game-area">
+    <div class="lane" data-lane="0"></div>
+    <div class="lane" data-lane="1"></div>
+    <div class="lane" data-lane="2"></div>
+    <div class="lane" data-lane="3"></div>
+    <div id="hit-line"></div>
+  </div>
+
+  <div id="overlay">
+    <h1 id="ov-title">🎹 KPOP PIANO</h1>
+    <p id="ov-desc">Нажимай на неоновые плитки под ритм и не пропускай ни одной!</p>
+    <button onclick="startGame()">▶ ИГРАТЬ</button>
+  </div>
+
+  <script>
+    const tg = window.Telegram ? window.Telegram.WebApp : null;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const melody = [
+      329.63, 392.00, 440.00, 392.00, 329.63, 293.66, 329.63, 440.00,
+      523.25, 493.88, 440.00, 392.00, 440.00, 392.00, 329.63, 293.66
+    ];
+    let noteIndex = 0;
+
+    function playPianoNote() {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(melody[noteIndex % melody.length], audioCtx.currentTime);
+      noteIndex++;
+
+      gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.45);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.45);
+    }
+
+    const lanes = document.querySelectorAll('.lane');
+    const scoreEl = document.getElementById('score');
+    const comboEl = document.getElementById('combo');
+    const overlay = document.getElementById('overlay');
+
+    let tiles = [];
+    let score = 0;
+    let speed = 5;
+    let spawnTimer = 0;
+    let running = false;
+    let animId;
+
+    function startGame() {
+      tiles.forEach(t => t.el.remove());
+      tiles = [];
+      score = 0;
+      speed = 5.5;
+      noteIndex = 0;
+      scoreEl.innerText = '0';
+      comboEl.innerText = '';
+      overlay.style.display = 'none';
+      running = true;
+      spawnTile();
+      loop();
+    }
+
+    function spawnTile() {
+      const laneIdx = Math.floor(Math.random() * 4);
+      const el = document.createElement('div');
+      el.className = 'tile';
+      el.style.top = '-140px';
+
+      const hitHandler = (e) => {
+        e.preventDefault();
+        if (!running || tileObj.hit) return;
+        tileObj.hit = true;
+        el.classList.add('hit');
+        playPianoNote();
+        score += 10;
+        speed += 0.08;
+        scoreEl.innerText = score;
+        comboEl.innerText = '✨ PERFECT!';
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+        setTimeout(() => el.remove(), 160);
+      };
+
+      el.addEventListener('pointerdown', hitHandler);
+      lanes[laneIdx].appendChild(el);
+      const tileObj = { el, y: -140, hit: false };
+      tiles.push(tileObj);
+    }
+
+    function loop() {
+      if (!running) return;
+      spawnTimer += speed;
+      if (spawnTimer >= 165) {
+        spawnTile();
+        spawnTimer = 0;
+      }
+
+      const maxH = window.innerHeight;
+      for (let i = tiles.length - 1; i >= 0; i--) {
+        const t = tiles[i];
+        t.y += speed;
+        t.el.style.top = t.y + 'px';
+
+        if (!t.hit && t.y > maxH - 40) {
+          gameOver();
+          return;
+        }
+        if (t.y > maxH + 150) {
+          t.el.remove();
+          tiles.splice(i, 1);
+        }
+      }
+      animId = requestAnimationFrame(loop);
+    }
+
+    function gameOver() {
+      running = false;
+      cancelAnimationFrame(animId);
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+      document.getElementById('ov-title').innerText = '💥 ИГРА ОКОНЧЕНА';
+      document.getElementById('ov-desc').innerText = 'Твой счёт: ' + score + ' очков!';
+      overlay.style.display = 'flex';
+    }
+  </script>
+</body>
+</html>
