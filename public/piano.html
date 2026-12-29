@@ -97,7 +97,6 @@
     </div>
     <button id="play-btn" onclick="startGame()">▶ ИГРАТЬ</button>
   </div>
-
   <script>
     const tg = window.Telegram ? window.Telegram.WebApp : null;
     if (tg) { tg.ready(); tg.expand(); }
@@ -218,3 +217,56 @@
         comboEl.innerText = combo > 4 ? '🔥 COMBO x' + combo : '🕺 HEE-HEE!';
         starsEl.innerText = score >= 500 ? '⭐⭐⭐' : (score >= 250 ? '⭐⭐☆' : (score >= 100 ? '⭐☆☆' : '☆☆☆'));
         if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+        setTimeout(() => el.remove(), 160);
+      });
+
+      laneEl.appendChild(el);
+      tiles.push(tileObj);
+    }
+
+    function spawnWave() {
+      const lane1 = Math.floor(Math.random() * 4);
+      const isDouble = gameMode === 'hard' && Math.random() < 0.35;
+      createTile(lane1, isDouble);
+      if (isDouble) {
+        createTile((lane1 + 1 + Math.floor(Math.random() * 3)) % 4, true);
+      }
+    }
+
+    function loop() {
+      if (!running) return;
+      spawnTimer += speed;
+      if (spawnTimer >= (gameMode === 'hard' ? 150 : 165)) {
+        spawnWave();
+        spawnTimer = 0;
+      }
+      const maxH = window.innerHeight;
+      for (let i = tiles.length - 1; i >= 0; i--) {
+        const t = tiles.at(i);
+        t.y += speed;
+        t.el.style.top = t.y + 'px';
+        if (!t.hit && t.y > maxH - 35) {
+          running = false;
+          cancelAnimationFrame(animId);
+          if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+          if (score > bestScore) {
+            bestScore = score;
+            localStorage.setItem('bj_best', String(bestScore));
+            bestValEl.innerText = bestScore;
+          }
+          document.getElementById('ov-title').innerText = '💥 ИГРА ОКОНЧЕНА';
+          document.getElementById('ov-desc').innerText = 'Счёт: ' + score + ' очков (' + starsEl.innerText + ')';
+          document.getElementById('play-btn').innerText = '🔄 ИГРАТЬ ЕЩЁ РАЗ';
+          overlay.style.display = 'flex';
+          return;
+        }
+        if (t.y > maxH + 150) {
+          t.el.remove();
+          tiles.splice(i, 1);
+        }
+      }
+      animId = requestAnimationFrame(loop);
+    }
+  </script>
+</body>
+</html>
