@@ -69,7 +69,7 @@ async function sendPhotoByIdOrBase(res, fileOrBase) {
   const finalUrl = await bot.getFileLink(fileOrBase);
   const response = await fetch(finalUrl);
   const buffer = await response.arrayBuffer();
-  res.set('Content-Type', 'image/jpeg');
+  res.set('Content-Type', finalUrl.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
   res.send(Buffer.from(buffer));
 }
 
@@ -107,16 +107,29 @@ app.get('/voice/:shortId', async (req, res) => {
     res.status(404).send('Ошибка звука');
   }
 });
-function sendStep1Prompt(chatId) {
+
+function sendWelcomeAndStep1(chatId) {
   delete userDrafts[chatId];
-  bot.sendMessage(chatId, '📸 Отправь **1-е фото** или **любой смайлик** (можно с подписью, например: `🎂 С днём рождения!`) или выбери базовое:', {
+  const text =
+    '👋 *Привет! Я бот для создания фото-сюрпризов в виде мозаики!*\n\n' +
+    '🧩 *Как это работает:*\n' +
+    '1️⃣ Ты отправляешь **1-е фото, стикер или смайлик** — друг будет собирать его из кусочков.\n' +
+    '2️⃣ Добавляешь **2-е фото / стикер / смайлик** и **голосовое сообщение** — они откроются в награду после сборки!\n' +
+    '3️⃣ Отправляешь готовую игру другу в **1 нажатие** прямо в чат.\n\n' +
+    '👇 *Начнём! Отправь мне 1-е фото, стикер или смайлик (или выбери готовую картинку):*';
+
+  bot.sendMessage(chatId, text, {
     parse_mode: 'Markdown',
-    reply_markup: { inline_keyboard: [[{ text: '🖼 Выбрать базовое фото', callback_data: 'choosebase-1' }]] }
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: '🖼 Выбрать базовое фото', callback_data: 'choosebase-1' }]
+      ]
+    }
   });
 }
 
 function sendStep2Prompt(chatId) {
-  bot.sendMessage(chatId, '✅ **1-й элемент принят!**\n\nТеперь отправь **2-е фото** или **смайлик** (сюрприз после сборки) или нажми кнопку ниже:', {
+  bot.sendMessage(chatId, '✅ **1-й элемент принят!**\n\nТеперь отправь **2-е фото, стикер или смайлик** (сюрприз после сборки) или выбери вариант ниже:', {
     parse_mode: 'Markdown',
     reply_markup: {
       inline_keyboard: [
@@ -128,19 +141,19 @@ function sendStep2Prompt(chatId) {
 }
 
 bot.onText(/\/start(.*)/, (msg, match) => {
-  const param = match.at(1).trim();
+  const param = (match.at(1) || '').trim();
   if (param.startsWith('p-')) {
     const parts = param.slice(2).split('-');
     const shortId = parts.at(0);
     const mode = parts.at(1) || '20';
     const hasVoice = parts.at(2) || '0';
     const gameUrl = appUrl + '/index.html?id=' + shortId + '&mode=' + mode + '&v=' + hasVoice;
-    return bot.sendMessage(msg.chat.id, '🎁 *Тебе прислали фото-сюрприз с секретом!*\n\nНажми кнопку ниже:', {
+    return bot.sendMessage(msg.chat.id, '🎁 *Тебе прислали фото-сюрприз с секретом!*\n\nНажми кнопку ниже, чтобы собрать мозаику:', {
       parse_mode: 'Markdown',
       reply_markup: { inline_keyboard: [[{ text: '🧩 Собрать мозаику (' + mode + ' шт.)', web_app: { url: gameUrl } }]] }
     });
   }
-  sendStep1Prompt(msg.chat.id);
+  sendWelcomeAndStep1(msg.chat.id);
 });
 
 bot.on('photo', (msg) => {
@@ -160,7 +173,22 @@ bot.on('photo', (msg) => {
 bot.on('message', (msg) => {
   const chatId = msg.chat.id;
 
-  // Приём текста / смайликов на 1-м или 2-м шаге
+  if (msg.sticker) {
+    const isAnimated = msg.sticker.is_animated || msg.sticker.is_video;
+    const thumb = msg.sticker.thumbnail || msg.sticker.thumb;
+    const stickerFileId = (isAnimated && thumb) ? thumb.file_id : msg.sticker.file_id;
+
+    if (!userDrafts[chatId] || userDrafts[chatId].step === 1) {
+      userDrafts[chatId] = { step: 2, file1: stickerFileId, file2: null, voice: null };
+      return sendStep2Prompt(chatId);
+    }
+    if (userDrafts[chatId].step === 2) {
+      userDrafts[chatId].file2 = stickerFileId;
+      userDrafts[chatId].step = 3;
+      return askVoice(chatId);
+    }
+  }
+
   if (msg.text && !msg.text.startsWith('/')) {
     const cleanText = msg.text.trim();
     if (!userDrafts[chatId] || userDrafts[chatId].step === 1) {
@@ -174,7 +202,6 @@ bot.on('message', (msg) => {
     }
   }
 
-  // Приём голосового на 3-м шаге
   if (!userDrafts[chatId] || userDrafts[chatId].step !== 3) return;
   const audioObj = msg.voice || msg.audio;
   if (audioObj) {
@@ -234,65 +261,3 @@ bot.on('callback_query', async (query) => {
   const chatId = query.message.chat.id;
   const data = query.data;
   try {
-    await bot.answerCallbackQuery(query.id);
-    if (data === 'choosebase-1' || data === 'choosebase-2') {
-      const targetStep = data === 'choosebase-1' ? '1' : '2';
-      const buttons = Object.keys(BASE_PHOTOS).map((key) => [{ text: BASE_PHOTOS[key].name, callback_data: 'setbase-' + targetStep + '-' + key }]);
-      return bot.sendMessage(chatId, '🖼 **Выбери картинку:**', { parse_mode: 'Markdown', reply_markup: { inline_keyboard: buttons } });
-    }
-    if (data.startsWith('setbase-')) {
-      const parts = data.split('-');
-      const targetStep = parts.at(1);
-      const key = parts.at(2);
-      if (!BASE_PHOTOS[key]) return;
-      if (targetStep === '1') {
-        userDrafts[chatId] = { step: 2, file1: 'base:' + key, file2: null, voice: null };
-        return sendStep2Prompt(chatId);
-      }
-      if (targetStep === '2') {
-        if (!userDrafts[chatId]) return;
-        userDrafts[chatId].file2 = 'base:' + key;
-        userDrafts[chatId].step = 3;
-        return askVoice(chatId);
-      }
-    }
-    if (data === 'skipsecond') {
-      if (!userDrafts[chatId]) return;
-      userDrafts[chatId].step = 3;
-      return askVoice(chatId);
-    }
-    if (data === 'skipvoice') {
-      return finishDraftAndAskDifficulty(chatId);
-    }
-    if (data.startsWith('lvl-')) {
-      const parts = data.split('-');
-      const shortId = parts.at(1);
-      const mode = parts.at(2);
-      const hasVoice = parts.at(3) || '0';
-      const code = 'p-' + shortId + '-' + mode + '-' + hasVoice;
-      const domain = ['t', 'me'].join('.');
-      const directAppLink = 'https://' + domain + '/my_photo_puzirki_bot/app?startapp=' + code;
-      await bot.editMessageText(
-        '🎁 *Фото-мозаика (' + mode + ' шт.) готова!*\n\nНажми **«🚀 Отправить другу»** — игра откроется у него в 1 нажатие!',
-        {
-          chat_id: chatId,
-          message_id: query.message.message_id,
-          parse_mode: 'Markdown',
-          reply_markup: {
-            inline_keyboard: [
-              [{ text: '🚀 Отправить другу в 1 клик', switch_inline_query: code }],
-              [{ text: '👀 Проверить самому', url: directAppLink }]
-            ]
-          }
-        }
-      );
-    }
-  } catch (err) {
-    console.error(err);
-  }
-});
-
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log('Сервер запущен на порту ' + PORT);
-});
