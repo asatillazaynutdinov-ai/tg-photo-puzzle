@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Billie Jean — Neon Piano Pro</title>
+  <title>Billie Jean — Neon Piano</title>
   <script src="https://telegram.org"></script>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -13,96 +13,45 @@
       color: #fff; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       height: 100vh; overflow: hidden; display: flex; flex-direction: column;
     }
-    #bg-glow {
-      position: fixed; inset: 0; pointer-events: none; z-index: 0;
-      background-image: linear-gradient(rgba(0, 229, 255, 0.06) 1px, transparent 1px),
-                        linear-gradient(90deg, rgba(255, 0, 127, 0.06) 1px, transparent 1px);
-      background-size: 40px 40px;
-      animation: gridMove 8s linear infinite;
-    }
-    @keyframes gridMove {
-      from { background-position: 0 0; }
-      to { background-position: 0 80px; }
-    }
-    #hud {
-      position: absolute; top: 12px; width: 100%; text-align: center; z-index: 10; pointer-events: none;
-    }
-    #top-bar {
-      display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 2px;
-    }
+    #hud { position: absolute; top: 12px; width: 100%; text-align: center; z-index: 10; pointer-events: none; }
     #song-badge {
-      font-size: 11px; font-weight: 800; letter-spacing: 0.8px;
+      display: inline-block; font-size: 11px; font-weight: 800;
       background: rgba(255, 215, 0, 0.15); color: #ffd700;
-      border: 1px solid rgba(255, 215, 0, 0.45);
-      padding: 4px 12px; border-radius: 20px;
+      border: 1px solid rgba(255, 215, 0, 0.45); padding: 4px 12px; border-radius: 20px;
     }
-    #stars {
-      font-size: 16px; letter-spacing: 2px; filter: drop-shadow(0 0 6px #ffd700);
-    }
-    #score {
-      font-size: 50px; font-weight: 900; line-height: 1.05;
-      text-shadow: 0 0 22px #00e5ff, 0 0 40px #7000ff;
-    }
-    #combo {
-      font-size: 14px; font-weight: 900; color: #ff2a85; letter-spacing: 1px;
-      text-transform: uppercase; height: 20px;
-      text-shadow: 0 0 10px rgba(255, 42, 133, 0.8);
-    }
+    #stars { display: inline-block; font-size: 16px; margin-left: 8px; }
+    #score { font-size: 48px; font-weight: 900; text-shadow: 0 0 22px #00e5ff, 0 0 40px #7000ff; }
+    #combo { font-size: 14px; font-weight: 900; color: #ff2a85; height: 20px; }
     #game-area {
       position: relative; flex: 1; width: 100%; max-width: 480px; margin: 0 auto;
       display: grid; grid-template-columns: repeat(4, 1fr);
-      border-left: 1px solid rgba(0, 229, 255, 0.2);
-      border-right: 1px solid rgba(0, 229, 255, 0.2);
-      z-index: 2;
+      border-left: 1px solid rgba(0, 229, 255, 0.2); border-right: 1px solid rgba(0, 229, 255, 0.2);
     }
-    .lane {
-      border-right: 1px solid rgba(255, 255, 255, 0.1);
-      position: relative; height: 100%; overflow: hidden;
-    }
+    .lane { border-right: 1px solid rgba(255, 255, 255, 0.1); position: relative; height: 100%; overflow: hidden; }
     .lane:last-child { border-right: none; }
     .lane-flash {
       position: absolute; inset: 0;
-      background: linear-gradient(180deg, transparent 20%, rgba(0, 229, 255, 0.35) 100%);
-      opacity: 0; pointer-events: none; transition: opacity 0.25s;
+      background: linear-gradient(180deg, transparent 20%, rgba(0, 229, 255, 0.4) 100%);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s;
     }
     .lane-flash.active { opacity: 1; transition: none; }
     #hit-line {
       position: absolute; bottom: 16%; width: 100%; height: 4px;
       background: linear-gradient(90deg, #ff007f, #ffd700, #00e5ff, #ff007f);
-      box-shadow: 0 0 18px #ffd700, 0 0 30px #00e5ff; pointer-events: none; z-index: 5;
+      box-shadow: 0 0 18px #ffd700; pointer-events: none; z-index: 5;
     }
     .tile {
-      position: absolute; width: 90%; left: 5%; height: 130px;
-      border-radius: 16px;
+      position: absolute; width: 90%; left: 5%; height: 130px; border-radius: 16px;
       background: linear-gradient(180deg, #00f2fe 0%, #4facfe 45%, #7000ff 100%);
       border: 1px solid rgba(255, 255, 255, 0.6);
       box-shadow: 0 0 20px rgba(0, 242, 254, 0.75), inset 0 3px 6px rgba(255, 255, 255, 0.8);
-      cursor: pointer; z-index: 4;
-      display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px;
+      cursor: pointer; z-index: 4; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px;
     }
-    .tile::after {
-      content: '♪'; font-size: 22px; color: rgba(255, 255, 255, 0.85); font-weight: bold;
-    }
-    .tile.double {
-      background: linear-gradient(180deg, #ff0844 0%, #ffb199 100%);
-      box-shadow: 0 0 22px rgba(255, 8, 68, 0.85), inset 0 3px 6px rgba(255, 255, 255, 0.8);
-    }
-    .tile.hit {
-      background: linear-gradient(180deg, #ffd700 0%, #ff007f 100%);
-      opacity: 0; transform: scale(1.22); transition: all 0.16s ease-out;
-    }
-    .pop-text {
-      position: absolute; font-size: 16px; font-weight: 900; color: #ffd700;
-      text-shadow: 0 0 10px #ff007f; pointer-events: none; z-index: 15;
-      animation: floatUp 0.55s ease-out forwards;
-    }
-    @keyframes floatUp {
-      0% { opacity: 1; transform: translateY(0) scale(1); }
-      100% { opacity: 0; transform: translateY(-55px) scale(1.25); }
-    }
+    .tile::after { content: '♪'; font-size: 22px; color: #fff; }
+    .tile.double { background: linear-gradient(180deg, #ff0844 0%, #ffb199 100%); }
+    .tile.hit { background: linear-gradient(180deg, #ffd700 0%, #ff007f 100%); opacity: 0; transform: scale(1.2); transition: all 0.15s; }
     #overlay {
       position: fixed; inset: 0; background: rgba(9, 5, 20, 0.92);
-      backdrop-filter: blur(6px);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       z-index: 20; text-align: center; padding: 20px;
     }
@@ -111,51 +60,33 @@
       background: linear-gradient(90deg, #ffd700, #ff007f, #00e5ff);
       -webkit-background-clip: text; -webkit-text-fill-color: transparent;
     }
-    #best-box {
-      font-size: 14px; color: #00e5ff; font-weight: bold; margin-bottom: 14px;
-      background: rgba(0, 229, 255, 0.12); padding: 5px 14px; border-radius: 15px;
-    }
-    p { color: #ccc; margin: 0 0 20px; font-size: 14px; max-width: 310px; line-height: 1.4; }
-    .mode-row {
-      display: flex; gap: 10px; margin-bottom: 22px;
-    }
+    #best-box { font-size: 14px; color: #00e5ff; font-weight: bold; margin-bottom: 14px; }
+    p { color: #ccc; margin: 0 0 20px; font-size: 14px; max-width: 300px; }
+    .mode-row { display: flex; gap: 10px; margin-bottom: 22px; }
     .mode-btn {
       background: rgba(255, 255, 255, 0.1); color: #fff;
-      border: 2px solid rgba(255, 255, 255, 0.25);
-      padding: 10px 18px; border-radius: 20px; font-size: 14px; font-weight: 800; cursor: pointer;
+      border: 2px solid rgba(255, 255, 255, 0.25); padding: 10px 18px; border-radius: 20px; font-weight: 800; cursor: pointer;
     }
-    .mode-btn.active {
-      background: rgba(0, 229, 255, 0.2); border-color: #00e5ff;
-      box-shadow: 0 0 15px rgba(0, 229, 255, 0.5);
-    }
+    .mode-btn.active { background: rgba(0, 229, 255, 0.2); border-color: #00e5ff; }
     #play-btn {
-      background: linear-gradient(90deg, #ffd700, #ff6a00);
-      color: #000; border: none; padding: 16px 44px; border-radius: 32px;
-      font-size: 18px; font-weight: 900; cursor: pointer;
-      box-shadow: 0 6px 28px rgba(255, 180, 0, 0.65);
+      background: linear-gradient(90deg, #ffd700, #ff6a00); color: #000; border: none;
+      padding: 16px 44px; border-radius: 32px; font-size: 18px; font-weight: 900; cursor: pointer;
     }
   </style>
 </head>
 <body>
-  <div id="bg-glow"></div>
-
   <div id="hud">
-    <div id="top-bar">
-      <div id="song-badge">🕺 BILLIE JEAN — REMIX</div>
-      <div id="stars">☆☆☆</div>
-    </div>
+    <div><span id="song-badge">🕺 BILLIE JEAN — REMIX</span><span id="stars">☆☆☆</span></div>
     <div id="score">0</div>
     <div id="combo"></div>
   </div>
-
   <div id="game-area">
-    <div class="lane" data-lane="0"><div class="lane-flash"></div></div>
-    <div class="lane" data-lane="1"><div class="lane-flash"></div></div>
-    <div class="lane" data-lane="2"><div class="lane-flash"></div></div>
-    <div class="lane" data-lane="3"><div class="lane-flash"></div></div>
+    <div class="lane"><div class="lane-flash"></div></div>
+    <div class="lane"><div class="lane-flash"></div></div>
+    <div class="lane"><div class="lane-flash"></div></div>
+    <div class="lane"><div class="lane-flash"></div></div>
     <div id="hit-line"></div>
   </div>
-
   <div id="overlay">
     <h1 id="ov-title">🕺 BILLIE JEAN</h1>
     <div id="best-box">🏆 ЛУЧШИЙ СЧЁТ: <span id="best-val">0</span></div>
@@ -171,74 +102,119 @@
     const tg = window.Telegram ? window.Telegram.WebApp : null;
     if (tg) { tg.ready(); tg.expand(); }
 
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-
-    const bassLine = new Array(185.00, 138.59, 164.81, 185.00, 164.81, 138.59, 123.47, 138.59);
-    const vocalLead = new Array(
+    let audioCtx = null;
+    const bassLine = [185, 138.59, 164.81, 185, 164.81, 138.59, 123.47, 138.59];
+    const vocalLead = [
       369.99, 0, 329.63, 0, 369.99, 0, 329.63, 0,
-      369.99, 329.63, 369.99, 440.00, 493.88, 440.00, 369.99, 329.63,
-      369.99, 329.63, 369.99, 440.00, 493.88, 440.00, 369.99, 329.63,
-      554.37, 493.88, 440.00, 493.88, 554.37, 493.88, 440.00, 369.99,
-      440.00, 369.99, 329.63, 369.99, 440.00, 369.99, 329.63, 277.18
-    );
+      369.99, 329.63, 369.99, 440, 493.88, 440, 369.99, 329.63,
+      369.99, 329.63, 369.99, 440, 493.88, 440, 369.99, 329.63,
+      554.37, 493.88, 440, 493.88, 554.37, 493.88, 440, 369.99,
+      440, 369.99, 329.63, 369.99, 440, 369.99, 329.63, 277.18
+    ];
     let stepIndex = 0;
 
-    function playDrum(isSnare) {
-      const now = audioCtx.currentTime;
-      if (!isSnare) {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(140, now);
-        osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
-        gain.gain.setValueAtTime(0.55, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now);
-        osc.stop(now + 0.16);
-      } else {
-        const bufferSize = audioCtx.sampleRate * 0.12;
-        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-        const noise = audioCtx.createBufferSource();
-        noise.buffer = buffer;
-        const filter = audioCtx.createBiquadFilter();
-        filter.type = 'highpass';
-        filter.frequency.value = 900;
-        const gain = audioCtx.createGain();
-        gain.gain.setValueAtTime(0.28, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-        noise.connect(filter);
-        filter.connect(gain);
-        gain.connect(audioCtx.destination);
-        noise.start(now);
-      }
+    function playStep() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+
+        const kick = audioCtx.createOscillator();
+        const kGain = audioCtx.createGain();
+        kick.frequency.setValueAtTime(stepIndex % 2 === 0 ? 140 : 220, now);
+        kick.frequency.exponentialRampToValueAtTime(45, now + 0.13);
+        kGain.gain.setValueAtTime(0.45, now);
+        kGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        kick.connect(kGain); kGain.connect(audioCtx.destination);
+        kick.start(now); kick.stop(now + 0.15);
+
+        const bOsc = audioCtx.createOscillator();
+        const bGain = audioCtx.createGain();
+        bOsc.type = 'sawtooth';
+        bOsc.frequency.setValueAtTime(bassLine.at(stepIndex % bassLine.length), now);
+        bGain.gain.setValueAtTime(0.22, now);
+        bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        bOsc.connect(bGain); bGain.connect(audioCtx.destination);
+        bOsc.start(now); bOsc.stop(now + 0.35);
+
+        const lFreq = vocalLead.at(stepIndex % vocalLead.length);
+        if (lFreq > 0) {
+          const lOsc = audioCtx.createOscillator();
+          const lfo = audioCtx.createOscillator();
+          const lfoG = audioCtx.createGain();
+          const lGain = audioCtx.createGain();
+          lOsc.type = 'triangle';
+          lOsc.frequency.setValueAtTime(lFreq, now);
+          lfo.frequency.value = 6.5; lfoG.gain.value = 5;
+          lfo.connect(lfoG); lfoG.connect(lOsc.frequency);
+          lGain.gain.setValueAtTime(0.38, now);
+          lGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          lOsc.connect(lGain); lGain.connect(audioCtx.destination);
+          lOsc.start(now); lfo.start(now);
+          lOsc.stop(now + 0.42); lfo.stop(now + 0.42);
+        }
+        stepIndex++;
+      } catch (e) {}
     }
 
-    function playFullTrackStep() {
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const now = audioCtx.currentTime;
+    const lanes = document.querySelectorAll('.lane');
+    const scoreEl = document.getElementById('score');
+    const comboEl = document.getElementById('combo');
+    const starsEl = document.getElementById('stars');
+    const overlay = document.getElementById('overlay');
+    const bestValEl = document.getElementById('best-val');
 
-      playDrum(stepIndex % 2 === 1);
+    let bestScore = parseInt(localStorage.getItem('bj_best') || '0');
+    bestValEl.innerText = bestScore;
+    let gameMode = 'normal';
+    let tiles = [];
+    let score = 0;
+    let combo = 0;
+    let speed = 6;
+    let spawnTimer = 0;
+    let running = false;
+    let animId = null;
 
-      const bassFreq = bassLine.at(stepIndex % bassLine.length);
-      const bassOsc = audioCtx.createOscillator();
-      const bassGain = audioCtx.createGain();
-      bassOsc.type = 'sawtooth';
-      bassOsc.frequency.setValueAtTime(bassFreq, now);
-      bassGain.gain.setValueAtTime(0.22, now);
-      bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-      bassOsc.connect(bassGain);
-      bassGain.connect(audioCtx.destination);
-      bassOsc.start(now);
-      bassOsc.stop(now + 0.35);
+    function setMode(m) {
+      gameMode = m;
+      document.getElementById('btn-norm').classList.toggle('active', m === 'normal');
+      document.getElementById('btn-hard').classList.toggle('active', m === 'hard');
+    }
 
-      const leadFreq = vocalLead.at(stepIndex % vocalLead.length);
-      if (leadFreq > 0) {
-        const leadOsc = audioCtx.createOscillator();
-        const lfo = audioCtx.createOscillator();
-        const lfoGain = audioCtx.createGain();
-        const leadGain = audioCtx.createGain();
+    function startGame() {
+      tiles.forEach(t => t.el.remove());
+      tiles = [];
+      score = 0; combo = 0; stepIndex = 0;
+      speed = gameMode === 'hard' ? 7.8 : 5.8;
+      scoreEl.innerText = '0';
+      comboEl.innerText = '';
+      starsEl.innerText = '☆☆☆';
+      overlay.style.display = 'none';
+      running = true;
+      spawnWave();
+      loop();
+    }
 
+    function createTile(laneIdx, isDouble) {
+      const el = document.createElement('div');
+      el.className = 'tile' + (isDouble ? ' double' : '');
+      el.style.top = '-140px';
+      const laneEl = lanes.item(laneIdx);
+      const flash = laneEl.querySelector('.lane-flash');
+      const tileObj = { el, y: -140, hit: false };
+
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (!running || tileObj.hit) return;
+        tileObj.hit = true;
+        el.classList.add('hit');
+        flash.classList.add('active');
+        setTimeout(() => flash.classList.remove('active'), 110);
+        playStep();
+        combo++;
+        score += isDouble ? 15 : 10;
+        speed += gameMode === 'hard' ? 0.08 : 0.055;
+        scoreEl.innerText = score;
+        comboEl.innerText = combo > 4 ? '🔥 COMBO x' + combo : '🕺 HEE-HEE!';
+        starsEl.innerText = score >= 500 ? '⭐⭐⭐' : (score >= 250 ? '⭐⭐☆' : (score >= 100 ? '⭐☆☆' : '☆☆☆'));
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
