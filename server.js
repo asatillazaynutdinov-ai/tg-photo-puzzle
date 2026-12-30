@@ -113,14 +113,14 @@ function sendWelcomeAndStep1(chatId) {
     '1️⃣ Отправь **1-е фото, стикер или смайлик** — друг будет собирать его из кусочков.\n' +
     '2️⃣ Добавь **2-е фото / стикер / смайлик** и **голосовое** — они откроются после сборки!\n' +
     '3️⃣ Отправь игру другу в **1 нажатие**.\n\n' +
-    '🎹 *Или нажми кнопку ниже, чтобы сыграть в Kpop Piano!*';
+    '🎹 *Или нажми кнопку ниже, чтобы сыграть в Billie Jean Piano!*';
 
   bot.sendMessage(chatId, text, {
     parse_mode: 'Markdown',
     reply_markup: {
       inline_keyboard: [
         [{ text: '🖼 Выбрать базовое фото для мозаики', callback_data: 'choosebase-1' }],
-        [{ text: '🎹 Играть в Kpop Piano', web_app: { url: appUrl + '/piano.html' } }]
+        [{ text: '🎹 Играть в Billie Jean Piano', web_app: { url: appUrl + '/piano.html' } }]
       ]
     }
   });
@@ -139,10 +139,10 @@ function sendStep2Prompt(chatId) {
 }
 
 bot.onText(/\/piano/, (msg) => {
-  bot.sendMessage(msg.chat.id, '🎹 *Kpop Piano Tiles готова!* Нажми кнопку ниже:', {
+  bot.sendMessage(msg.chat.id, '🎹 *Billie Jean Piano готова!* Нажми кнопку ниже:', {
     parse_mode: 'Markdown',
     reply_markup: {
-      inline_keyboard: [[{ text: '▶ Запустить Kpop Piano', web_app: { url: appUrl + '/piano.html' } }]]
+      inline_keyboard: [[{ text: '▶ Запустить Piano', web_app: { url: appUrl + '/piano.html' } }]]
     }
   });
 });
@@ -246,7 +246,7 @@ bot.on('inline_query', (query) => {
   const parts = code.slice(2).split('-');
   const mode = parts.at(1) || '20';
   const domain = ['t', 'me'].join('.');
-  const directAppLink = 'https://' + domain + '/my_photo_puzirki_bot/app?startapp=' + code;
+  const directAppLink = 'https://' + domain + '/my_photo_puzirki_bot?start=' + code;
   bot.answerInlineQuery(query.id, [{
     type: 'article',
     id: code + '-' + Date.now(),
@@ -301,9 +301,9 @@ bot.on('callback_query', async (query) => {
       const hasVoice = parts.at(3) || '0';
       const code = 'p-' + shortId + '-' + mode + '-' + hasVoice;
       const domain = ['t', 'me'].join('.');
-      const directAppLink = 'https://' + domain + '/my_photo_puzirki_bot/app?startapp=' + code;
+      const directAppLink = 'https://' + domain + '/my_photo_puzirki_bot?start=' + code;
       await bot.editMessageText(
-        '🎁 *Фото-мозаика (' + mode + ' шт.) готова!*\n\nНажми **«🚀 Отправить другу»** — игра откроется у него в 1 нажатие!',
+        '🎁 *Фото-мозаика (' + mode + ' шт.) готова!*\n\nНажми **«🚀 Отправить другу»** — игра откроется у него через бота!',
         {
           chat_id: chatId,
           message_id: query.message.message_id,
