@@ -80,18 +80,32 @@
       100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.4) rotate(180deg); }
     }
     #overlay {
-      position: fixed; inset: 0; background: rgba(9, 5, 20, 0.94);
+      position: fixed; inset: 0; background: rgba(9, 5, 20, 0.95);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      z-index: 20; text-align: center; padding: 16px;
+      z-index: 20; text-align: center; padding: 14px;
     }
     h1 {
-      font-size: 30px; margin: 0 0 4px;
+      font-size: 28px; margin: 0 0 4px;
       background: linear-gradient(90deg, #ffd700, #ff007f, #00e5ff);
       -webkit-background-clip: text; -webkit-text-fill-color: transparent;
     }
-    #best-box { font-size: 14px; color: #00e5ff; font-weight: bold; margin-bottom: 10px; }
-    p { color: #ccc; margin: 0 0 14px; font-size: 13px; max-width: 300px; }
-    .mode-row { display: flex; gap: 10px; margin-bottom: 14px; }
+    #best-box { font-size: 13px; color: #00e5ff; font-weight: bold; margin-bottom: 8px; }
+    p { color: #ccc; margin: 0 0 10px; font-size: 12px; max-width: 300px; }
+
+    /* Поле ввода никнейма при входе */
+    #nick-wrap {
+      width: 100%; max-width: 280px; margin-bottom: 12px;
+    }
+    #nick-input {
+      width: 100%; padding: 10px 14px; border-radius: 16px;
+      border: 2px solid #00e5ff; background: rgba(0, 0, 0, 0.6);
+      color: #fff; font-size: 15px; font-weight: 800; text-align: center;
+      outline: none; user-select: text;
+      box-shadow: 0 0 15px rgba(0, 229, 255, 0.3);
+    }
+    #nick-input::placeholder { color: #888; font-weight: normal; }
+
+    .mode-row { display: flex; gap: 10px; margin-bottom: 12px; }
     .mode-btn {
       background: rgba(255, 255, 255, 0.1); color: #fff;
       border: 2px solid rgba(255, 255, 255, 0.25); padding: 8px 16px; border-radius: 20px; font-weight: 800; cursor: pointer; font-size: 13px;
@@ -99,31 +113,30 @@
     .mode-btn.active { background: rgba(0, 229, 255, 0.25); border-color: #00e5ff; }
     #play-btn {
       background: linear-gradient(90deg, #ffd700, #ff6a00); color: #000; border: none;
-      padding: 14px 42px; border-radius: 32px; font-size: 17px; font-weight: 900; cursor: pointer;
-      margin-bottom: 14px;
+      padding: 13px 40px; border-radius: 32px; font-size: 17px; font-weight: 900; cursor: pointer;
+      margin-bottom: 12px;
     }
-    /* Рейтинг лучших игроков */
     #leader-box {
       width: 100%; max-width: 320px;
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 215, 0, 0.35);
-      border-radius: 16px; padding: 10px 14px;
+      border-radius: 16px; padding: 8px 12px;
       text-align: left;
     }
     #leader-title {
-      font-size: 13px; font-weight: 900; color: #ffd700;
-      text-align: center; margin-bottom: 8px; letter-spacing: 0.5px;
+      font-size: 12px; font-weight: 900; color: #ffd700;
+      text-align: center; margin-bottom: 6px; letter-spacing: 0.5px;
     }
     #leader-list {
-      max-height: 150px; overflow-y: auto;
-      display: flex; flex-direction: column; gap: 5px;
-      font-size: 13px;
+      max-height: 135px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 4px;
+      font-size: 12px;
     }
     .leader-row {
       display: flex; justify-content: space-between; align-items: center;
       background: rgba(0, 0, 0, 0.35); padding: 5px 10px; border-radius: 10px;
     }
-    .leader-name { font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px; }
+    .leader-name { font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 195px; }
     .leader-pts { font-weight: 900; color: #00e5ff; }
   </style>
 </head>
@@ -143,7 +156,12 @@
   <div id="overlay">
     <h1 id="ov-title">🎹 BELLA CIAO</h1>
     <div id="best-box">🏆 ТВОЙ РЕКОРД: <span id="best-val">0</span></div>
-    <p id="ov-desc">Удобные клавиши и длинные золотые ноты. Побей рекорд лидеров!</p>
+    <p id="ov-desc">Введи свой никнейм для таблицы лидеров и жми играть!</p>
+
+    <div id="nick-wrap">
+      <input id="nick-input" type="text" maxlength="20" placeholder="✍️ Введи свой никнейм..." />
+    </div>
+
     <div class="mode-row">
       <div class="mode-btn active" id="btn-norm" onclick="setMode('normal')">😎 Комфортно</div>
       <div class="mode-btn" id="btn-hard" onclick="setMode('hard')">🔥 Быстрее</div>
@@ -166,12 +184,29 @@
     const overlay = document.getElementById('overlay');
     const bestValEl = document.getElementById('best-val');
     const leaderListEl = document.getElementById('leader-list');
+    const nickInput = document.getElementById('nick-input');
 
-    // Получаем имя и ID игрока из Telegram для общего рейтинга
+    // Генерируем уникальный ID игрока и подставляем сохранённый ник или имя из Telegram
     const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
-    const playerUserId = tgUser ? String(tgUser.id) : ('guest_' + (localStorage.getItem('bc_gid') || Math.floor(Math.random() * 99999)));
-    if (!tgUser) localStorage.setItem('bc_gid', playerUserId.replace('guest_', ''));
-    const playerName = tgUser ? (tgUser.first_name + (tgUser.last_name ? ' ' + tgUser.last_name : '')) : 'Игрок';
+    let savedUid = localStorage.getItem('bc_uid');
+    if (!savedUid) {
+      savedUid = tgUser ? String(tgUser.id) : ('u_' + Date.now() + '_' + Math.floor(Math.random() * 9999));
+      localStorage.setItem('bc_uid', savedUid);
+    }
+    const playerUserId = savedUid;
+
+    const savedNick = localStorage.getItem('bc_nick');
+    const defaultTgName = tgUser ? (tgUser.first_name || tgUser.username || '') : '';
+    nickInput.value = savedNick || defaultTgName || '';
+
+    function getPlayerName() {
+      const val = nickInput.value.trim();
+      if (val) {
+        localStorage.setItem('bc_nick', val);
+        return val;
+      }
+      return 'Игрок #' + playerUserId.slice(-4);
+    }
 
     function renderLeaderboard(list) {
       if (!Array.isArray(list) || list.length === 0) {
@@ -189,7 +224,7 @@
     }
 
     function loadLeaderboard() {
-      fetch('/api/leaderboard')
+      fetch('/api/leaderboard?t=' + Date.now())
         .then(r => r.json())
         .then(renderLeaderboard)
         .catch(() => {});
@@ -197,10 +232,11 @@
 
     function submitScore(finalScore) {
       if (finalScore <= 0) return;
+      const pName = getPlayerName();
       fetch('/api/score', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: playerUserId, name: playerName, score: finalScore })
+        body: JSON.stringify({ userId: playerUserId, name: pName, score: finalScore })
       })
         .then(r => r.json())
         .then(data => { if (data && data.leaderboard) renderLeaderboard(data.leaderboard); })
@@ -209,7 +245,6 @@
 
     loadLeaderboard();
 
-    // Только комфортные обычные ('norm') и длинные золотые ('long') плитки!
     const bellaCiao = [
       { f: 329.63, type: 'norm', gap: 150 },
       { f: 440.00, type: 'norm', gap: 150 },
@@ -328,6 +363,7 @@
     }
 
     function startGame() {
+      getPlayerName();
       tiles.forEach(t => t.el.remove());
       tiles = [];
       score = 0; combo = 0; songIdx = 0; waitDistance = 0;
@@ -421,90 +457,4 @@
           setTimeout(() => el.remove(), 150);
         }
       });
-
-      const stopHold = () => {
-        if (tileObj.holding) {
-          tileObj.holding = false;
-          el.classList.remove('holding');
-          el.classList.add('hit');
-          updateStars();
-          setTimeout(() => el.remove(), 150);
-        }
-      };
-      el.addEventListener('pointercancel', stopHold);
-      el.addEventListener('pointerleave', stopHold);
-      laneEl.appendChild(el);
-      tiles.push(tileObj);
-
-      waitDistance = note.gap;
-    }
-
-    function updateStars() {
-      starsEl.innerText = score >= 1000 ? '⭐⭐⭐' : (score >= 450 ? '⭐⭐☆' : (score >= 180 ? '⭐☆☆' : '☆☆☆'));
-    }
-
-    function loop(now) {
-      if (!running) return;
-      const dt = (now - lastTime) / 1000;
-      lastTime = now;
-
-      const speedPx = 330 * speedMultiplier;
-      const move = speedPx * dt;
-
-      waitDistance -= move;
-      if (waitDistance <= 0) {
-        spawnNextNote();
-      }
-
-      const maxH = window.innerHeight;
-      for (let i = tiles.length - 1; i >= 0; i--) {
-        const t = tiles.at(i);
-        t.y += move;
-        t.el.style.top = t.y + 'px';
-
-        if (t.holding && t.fillEl) {
-          t.holdProgress = Math.min(100, t.holdProgress + (dt * 145));
-          t.fillEl.style.height = t.holdProgress + '%';
-          score += Math.ceil(dt * 35);
-          scoreEl.innerText = score;
-
-          if (t.holdProgress >= 100) {
-            t.holding = false;
-            t.el.classList.remove('holding');
-            t.el.classList.add('hit');
-            spawnStarBurst(t.lastX, t.lastY, 12);
-            comboEl.innerText = '🌟 СУПЕР ДЛИННАЯ! x' + combo;
-            updateStars();
-            if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-            setTimeout(() => t.el.remove(), 150);
-          }
-        }
-
-        if (!t.hit && (t.y + t.h) > maxH - 25) {
-          running = false;
-          cancelAnimationFrame(animId);
-          if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
-          if (score > bestScore) {
-            bestScore = score;
-            localStorage.setItem('bc_best', String(bestScore));
-            bestValEl.innerText = bestScore;
-          }
-          submitScore(score);
-          document.getElementById('ov-title').innerText = '🎹 НОТА УПУЩЕНА';
-          document.getElementById('ov-desc').innerText = 'Счёт: ' + score + ' очков (' + starsEl.innerText + ')';
-          document.getElementById('play-btn').innerText = '🔄 СЫГРАТЬ ЕЩЁ РАЗ';
-          overlay.style.display = 'flex';
-          return;
-        }
-
-        if (t.y > maxH + 150) {
-          t.el.remove();
-          tiles.splice(i, 1);
-        }
-      }
-      animId = requestAnimationFrame(loop);
-    }
-  </script>
-</body>
-</html>
 
