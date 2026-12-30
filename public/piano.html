@@ -40,19 +40,48 @@
       background: linear-gradient(90deg, #ff007f, #ffd700, #00e5ff, #ff007f);
       box-shadow: 0 0 20px #ffd700; pointer-events: none; z-index: 5;
     }
+
+    /* Базовая плитка */
     .tile {
-      position: absolute; width: 92%; left: 4%; height: 135px; border-radius: 16px;
+      position: absolute; width: 92%; left: 4%; border-radius: 16px;
       background: linear-gradient(180deg, #00f2fe 0%, #4facfe 45%, #7000ff 100%);
       border: 1px solid rgba(255, 255, 255, 0.7);
       box-shadow: 0 0 20px rgba(0, 242, 254, 0.75), inset 0 3px 6px rgba(255, 255, 255, 0.85);
-      cursor: pointer; z-index: 4; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px;
+      cursor: pointer; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 10px;
+      overflow: hidden;
     }
-    .tile::after { content: '♪'; font-size: 24px; color: #fff; font-weight: bold; }
-    .tile.accent {
-      background: linear-gradient(180deg, #ffd700 0%, #ff6a00 100%);
-      box-shadow: 0 0 22px rgba(255, 215, 0, 0.8), inset 0 3px 6px rgba(255, 255, 255, 0.9);
+    .tile::after { content: '♪'; font-size: 22px; color: #fff; font-weight: bold; z-index: 2; }
+
+    /* Короткая быстрая плитка */
+    .tile.short {
+      background: linear-gradient(180deg, #ff758c 0%, #ff7eb3 100%);
+      box-shadow: 0 0 18px rgba(255, 117, 140, 0.8), inset 0 3px 6px rgba(255, 255, 255, 0.85);
     }
-    .tile.hit { background: #fff; opacity: 0; transform: scale(1.22); transition: all 0.15s; }
+
+    /* Длинная плитка (нужно зажать и держать!) */
+    .tile.long {
+      background: linear-gradient(180deg, #f6d365 0%, #fda085 50%, #ff512f 100%);
+      box-shadow: 0 0 25px rgba(255, 215, 0, 0.85), inset 0 3px 8px rgba(255, 255, 255, 0.9);
+      border: 2px solid #fff;
+    }
+    .tile.long::before {
+      content: ''; position: absolute; top: 14px; bottom: 38px; width: 6px; border-radius: 4px;
+      background: rgba(255, 255, 255, 0.75); box-shadow: 0 0 10px #fff; z-index: 2;
+    }
+    .tile.long::after { content: 'HOLD ♫'; font-size: 13px; letter-spacing: 1px; }
+
+    /* Полоса заполнения внутри длинной плитки при удержании */
+    .hold-fill {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 0%;
+      background: linear-gradient(0deg, #ffffff 0%, #ffd700 100%);
+      opacity: 0.85; z-index: 1; pointer-events: none;
+    }
+
+    .tile.holding {
+      box-shadow: 0 0 35px #ffd700, 0 0 60px #ff007f;
+      transform: scale(1.03);
+    }
+    .tile.hit { background: #fff; opacity: 0; transform: scale(1.2); transition: all 0.16s; }
 
     .star-spark {
       position: fixed; pointer-events: none; font-size: 22px; z-index: 30;
@@ -91,7 +120,7 @@
 </head>
 <body>
   <div id="hud">
-    <div><span id="song-badge">🎹 BELLA CIAO — PIANO</span><span id="stars">☆☆☆</span></div>
+    <div><span id="song-badge">🎹 BELLA CIAO — MAGIC TILES</span><span id="stars">☆☆☆</span></div>
     <div id="score">0</div>
     <div id="combo"></div>
   </div>
@@ -105,13 +134,14 @@
   <div id="overlay">
     <h1 id="ov-title">🎹 BELLA CIAO</h1>
     <div id="best-box">🏆 ЛУЧШИЙ СЧЁТ: <span id="best-val">0</span></div>
-    <p id="ov-desc">Сыграй легендарную «Белла Чао»! Каждая плитка — это живая нота песни.</p>
+    <p id="ov-desc">Короткие ноты нажимай быстро, а длинные золотые клавиши — зажимай и держи!</p>
     <div class="mode-row">
       <div class="mode-btn active" id="btn-norm" onclick="setMode('normal')">😎 Комфортно</div>
       <div class="mode-btn" id="btn-hard" onclick="setMode('hard')">🔥 Быстрее</div>
     </div>
     <button id="play-btn" onclick="startGame()">▶ ИГРАТЬ</button>
   </div>
+
   <script>
     const tg = window.Telegram ? window.Telegram.WebApp : null;
     if (tg) { tg.ready(); tg.expand(); }
@@ -123,34 +153,63 @@
     const overlay = document.getElementById('overlay');
     const bestValEl = document.getElementById('best-val');
 
-    // Полная мелодия "Bella Ciao" (частота в Гц + длительность паузы до следующей плитки)
-    // d: 1 = обычная пауза, 0.55 = быстрая серия ("белла чао!"), 1.6 = длинная нота
+    // Мелодия "Bella Ciao":
+    // type: 'short' (короткая быстрая), 'norm' (обычная), 'long' (длинная тянущаяся!)
     const bellaCiao = [
-      // Una mattina mi son svegliato
-      { f: 329.63, d: 0.7 }, { f: 440.00, d: 0.7 }, { f: 493.88, d: 0.7 }, { f: 523.25, d: 0.7 }, { f: 440.00, d: 1.4 },
-      // O bella ciao, bella ciao, bella ciao ciao ciao
-      { f: 329.63, d: 0.7 }, { f: 440.00, d: 0.7 }, { f: 493.88, d: 0.7 }, { f: 523.25, d: 0.7 }, { f: 440.00, d: 1.4 },
-      { f: 329.63, d: 0.7 }, { f: 440.00, d: 0.7 }, { f: 493.88, d: 0.7 },
-      { f: 523.25, d: 1.0 }, { f: 493.88, d: 0.7 }, { f: 440.00, d: 0.7 },
-      { f: 523.25, d: 1.0 }, { f: 493.88, d: 0.7 }, { f: 440.00, d: 0.7 },
-      { f: 659.25, d: 1.1, acc: true }, { f: 659.25, d: 1.1, acc: true }, { f: 659.25, d: 1.4, acc: true },
-      // E questo è il fiore del partigiano
-      { f: 587.33, d: 0.7 }, { f: 659.25, d: 0.7 }, { f: 698.46, d: 0.7 }, { f: 698.46, d: 1.4 },
-      { f: 698.46, d: 0.7 }, { f: 659.25, d: 0.7 }, { f: 587.33, d: 0.7 }, { f: 698.46, d: 0.7 }, { f: 659.25, d: 1.4 },
-      // O bella ciao, bella ciao, bella ciao ciao ciao
-      { f: 659.25, d: 0.7 }, { f: 587.33, d: 0.7 }, { f: 523.25, d: 0.7 },
-      { f: 493.88, d: 1.1, acc: true }, { f: 659.25, d: 1.1, acc: true }, { f: 493.88, d: 1.1, acc: true },
-      { f: 523.25, d: 1.1, acc: true }, { f: 440.00, d: 1.8, acc: true }
+      { f: 329.63, type: 'short', gap: 110 },
+      { f: 440.00, type: 'short', gap: 110 },
+      { f: 493.88, type: 'short', gap: 110 },
+      { f: 523.25, type: 'norm',  gap: 145 },
+      { f: 440.00, type: 'long',  gap: 290 }, // длинная тянущаяся нота!
+
+      { f: 329.63, type: 'short', gap: 110 },
+      { f: 440.00, type: 'short', gap: 110 },
+      { f: 493.88, type: 'short', gap: 110 },
+      { f: 523.25, type: 'norm',  gap: 145 },
+      { f: 440.00, type: 'long',  gap: 290 }, // длинная нота!
+
+      { f: 329.63, type: 'short', gap: 110 },
+      { f: 440.00, type: 'short', gap: 110 },
+      { f: 493.88, type: 'short', gap: 110 },
+      { f: 523.25, type: 'norm',  gap: 155 },
+      { f: 493.88, type: 'short', gap: 110 },
+      { f: 440.00, type: 'short', gap: 110 },
+      { f: 523.25, type: 'norm',  gap: 155 },
+      { f: 493.88, type: 'short', gap: 110 },
+      { f: 440.00, type: 'short', gap: 110 },
+      { f: 659.25, type: 'norm',  gap: 165 },
+      { f: 659.25, type: 'norm',  gap: 165 },
+      { f: 659.25, type: 'long',  gap: 300 }, // Bella ciao, ciao, cia-o-o!
+
+      { f: 587.33, type: 'short', gap: 110 },
+      { f: 659.25, type: 'short', gap: 110 },
+      { f: 698.46, type: 'short', gap: 110 },
+      { f: 698.46, type: 'long',  gap: 280 },
+
+      { f: 698.46, type: 'short', gap: 110 },
+      { f: 659.25, type: 'short', gap: 110 },
+      { f: 587.33, type: 'short', gap: 110 },
+      { f: 698.46, type: 'norm',  gap: 145 },
+      { f: 659.25, type: 'long',  gap: 280 },
+
+      { f: 659.25, type: 'short', gap: 110 },
+      { f: 587.33, type: 'short', gap: 110 },
+      { f: 523.25, type: 'short', gap: 110 },
+      { f: 493.88, type: 'norm',  gap: 165 },
+      { f: 659.25, type: 'norm',  gap: 165 },
+      { f: 493.88, type: 'norm',  gap: 165 },
+      { f: 523.25, type: 'norm',  gap: 165 },
+      { f: 440.00, type: 'long',  gap: 320 }
     ];
 
     let audioCtx = null;
-    function playPianoNote(freq) {
+    function playPianoNote(freq, isLong) {
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === 'suspended') audioCtx.resume();
         const now = audioCtx.currentTime;
+        const dur = isLong ? 1.35 : 0.65;
 
-        // Основной мягкий тон рояля + обертон
         const osc1 = audioCtx.createOscillator();
         const osc2 = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
@@ -162,7 +221,7 @@
 
         gain.gain.setValueAtTime(0.01, now);
         gain.gain.linearRampToValueAtTime(0.45, now + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
         osc1.connect(gain);
         osc2.connect(gain);
@@ -170,21 +229,22 @@
 
         osc1.start(now);
         osc2.start(now);
-        osc1.stop(now + 0.75);
-        osc2.stop(now + 0.75);
+        osc1.stop(now + dur);
+        osc2.stop(now + dur);
       } catch (e) {}
     }
 
-    function spawnStarBurst(x, y) {
+    function spawnStarBurst(x, y, count) {
       const icons = ['⭐', '✨', '🌟', '💫'];
-      for (let i = 0; i < 8; i++) {
+      const total = count || 8;
+      for (let i = 0; i < total; i++) {
         const s = document.createElement('div');
         s.className = 'star-spark';
         s.innerText = icons[i % icons.length];
         s.style.left = x + 'px';
         s.style.top = y + 'px';
-        const angle = (Math.PI * 2 * i) / 8 + (Math.random() * 0.35);
-        const dist = 55 + Math.random() * 65;
+        const angle = (Math.PI * 2 * i) / total + (Math.random() * 0.35);
+        const dist = 50 + Math.random() * 65;
         s.style.setProperty('--dx', Math.cos(angle) * dist + 'px');
         s.style.setProperty('--dy', Math.sin(angle) * dist - 20 + 'px');
         document.body.appendChild(s);
@@ -232,53 +292,106 @@
       const note = bellaCiao[songIdx % bellaCiao.length];
       songIdx++;
 
-      // После каждого круга песни плавно ускоряемся на 8%, чтобы было интересно
       if (songIdx % bellaCiao.length === 0) {
-        speedMultiplier = Math.min(speedMultiplier + 0.08, 1.85);
+        speedMultiplier = Math.min(speedMultiplier + 0.08, 1.8);
       }
 
       let laneIdx = Math.floor(Math.random() * 4);
       if (laneIdx === lastLane) laneIdx = (laneIdx + 1) % 4;
       lastLane = laneIdx;
 
+      // Разная высота плитки в зависимости от типа ноты!
+      const h = note.type === 'long' ? 255 : (note.type === 'short' ? 92 : 135);
+
       const el = document.createElement('div');
-      el.className = 'tile' + (note.acc ? ' accent' : '');
-      el.style.top = '-140px';
+      el.className = 'tile ' + note.type;
+      el.style.height = h + 'px';
+      el.style.top = (-h - 10) + 'px';
+
+      let fillEl = null;
+      if (note.type === 'long') {
+        fillEl = document.createElement('div');
+        fillEl.className = 'hold-fill';
+        el.appendChild(fillEl);
+      }
 
       const laneEl = lanes.item(laneIdx);
       const flash = laneEl.querySelector('.lane-flash');
-      const tileObj = { el, y: -140, hit: false };
+      const tileObj = {
+        el,
+        fillEl,
+        y: -h - 10,
+        h,
+        type: note.type,
+        hit: false,
+        holding: false,
+        holdProgress: 0,
+        lastX: 0,
+        lastY: 0
+      };
 
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         if (!running || tileObj.hit) return;
-        tileObj.hit = true;
-        el.classList.add('hit');
-        flash.classList.add('active');
-        setTimeout(() => flash.classList.remove('active'), 120);
-
-        // Играем ноту "Bella Ciao"!
-        playPianoNote(note.f);
 
         const rect = el.getBoundingClientRect();
         const cx = e.clientX || (rect.left + rect.width / 2);
         const cy = e.clientY || (rect.top + rect.height / 2);
-        spawnStarBurst(cx, cy);
+        tileObj.lastX = cx;
+        tileObj.lastY = cy;
 
-        combo++;
-        score += note.acc ? 20 : 10;
-        scoreEl.innerText = score;
-        comboEl.innerText = note.acc ? '🔥 BELLA CIAO! x' + combo : '✨ В ТАКТ! x' + combo;
-        starsEl.innerText = score >= 800 ? '⭐⭐⭐' : (score >= 400 ? '⭐⭐☆' : (score >= 150 ? '⭐☆☆' : '☆☆☆'));
-        if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred(note.acc ? 'heavy' : 'light');
-        setTimeout(() => el.remove(), 150);
+        playPianoNote(note.f, note.type === 'long');
+        flash.classList.add('active');
+        setTimeout(() => flash.classList.remove('active'), 120);
+
+        if (note.type === 'long') {
+          // Начинаем удержание длинной клавиши
+          tileObj.hit = true;
+          tileObj.holding = true;
+          el.classList.add('holding');
+          spawnStarBurst(cx, cy, 6);
+          combo++;
+          score += 15;
+          scoreEl.innerText = score;
+          comboEl.innerText = '🔥 ДЕРЖИ НОТУ! x' + combo;
+          if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+        } else {
+          // Короткая или обычная клавиша
+          tileObj.hit = true;
+          el.classList.add('hit');
+          spawnStarBurst(cx, cy, 8);
+          combo++;
+          score += note.type === 'short' ? 12 : 10;
+          scoreEl.innerText = score;
+          comboEl.innerText = note.type === 'short' ? '⚡ БЫСТРО! x' + combo : '✨ В ТАКТ! x' + combo;
+          updateStars();
+          if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+          setTimeout(() => el.remove(), 150);
+        }
       });
+
+      const stopHold = () => {
+        if (tileObj.holding) {
+          tileObj.holding = false;
+          el.classList.remove('holding');
+          el.classList.add('hit');
+          updateStars();
+          setTimeout(() => el.remove(), 150);
+        }
+      };
+
+      el.addEventListener('pointerup', stopHold);
+      el.addEventListener('pointercancel', stopHold);
+      el.addEventListener('pointerleave', stopHold);
 
       laneEl.appendChild(el);
       tiles.push(tileObj);
 
-      // Расстояние до следующей плитки зависит от ритма ноты (d)
-      waitDistance = 155 * note.d;
+      waitDistance = note.gap;
+    }
+
+    function updateStars() {
+      starsEl.innerText = score >= 1000 ? '⭐⭐⭐' : (score >= 450 ? '⭐⭐☆' : (score >= 180 ? '⭐☆☆' : '☆☆☆'));
     }
 
     function loop(now) {
@@ -286,7 +399,6 @@
       const dt = (now - lastTime) / 1000;
       lastTime = now;
 
-      // Комфортная скорость полёта (330 пикселей в секунду на старте)
       const speedPx = 330 * speedMultiplier;
       const move = speedPx * dt;
 
@@ -301,28 +413,22 @@
         t.y += move;
         t.el.style.top = t.y + 'px';
 
-        if (!t.hit && t.y > maxH - 35) {
-          running = false;
-          cancelAnimationFrame(animId);
-          if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
-          if (score > bestScore) {
-            bestScore = score;
-            localStorage.setItem('bc_best', String(bestScore));
-            bestValEl.innerText = bestScore;
+        // Если игрок зажал и держит длинную золотую плитку — заполняем её и начисляем очки!
+        if (t.holding && t.fillEl) {
+          t.holdProgress = Math.min(100, t.holdProgress + (dt * 145));
+          t.fillEl.style.height = t.holdProgress + '%';
+          score += Math.ceil(dt * 35);
+          scoreEl.innerText = score;
+
+          if (t.holdProgress >= 100) {
+            t.holding = false;
+            t.el.classList.remove('holding');
+            t.el.classList.add('hit');
+            spawnStarBurst(t.lastX, t.lastY, 12);
+            comboEl.innerText = '🌟 СУПЕР ДЛИННАЯ! x' + combo;
+            updateStars();
+            if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+            setTimeout(() => t.el.remove(), 150);
           }
-          document.getElementById('ov-title').innerText = '🎹 НОТА УПУЩЕНА';
-          document.getElementById('ov-desc').innerText = 'Счёт: ' + score + ' очков (' + starsEl.innerText + ')';
-          document.getElementById('play-btn').innerText = '🔄 СЫГРАТЬ ЕЩЁ РАЗ';
-          overlay.style.display = 'flex';
-          return;
         }
-        if (t.y > maxH + 150) {
-          t.el.remove();
-          tiles.splice(i, 1);
-        }
-      }
-      animId = requestAnimationFrame(loop);
-    }
-  </script>
-</body>
-</html>
+
