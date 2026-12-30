@@ -40,8 +40,6 @@
       background: linear-gradient(90deg, #ff007f, #ffd700, #00e5ff, #ff007f);
       box-shadow: 0 0 20px #ffd700; pointer-events: none; z-index: 5;
     }
-
-    /* Базовая плитка */
     .tile {
       position: absolute; width: 92%; left: 4%; border-radius: 16px;
       background: linear-gradient(180deg, #00f2fe 0%, #4facfe 45%, #7000ff 100%);
@@ -51,14 +49,10 @@
       overflow: hidden;
     }
     .tile::after { content: '♪'; font-size: 22px; color: #fff; font-weight: bold; z-index: 2; }
-
-    /* Короткая быстрая плитка */
     .tile.short {
       background: linear-gradient(180deg, #ff758c 0%, #ff7eb3 100%);
       box-shadow: 0 0 18px rgba(255, 117, 140, 0.8), inset 0 3px 6px rgba(255, 255, 255, 0.85);
     }
-
-    /* Длинная плитка (нужно зажать и держать!) */
     .tile.long {
       background: linear-gradient(180deg, #f6d365 0%, #fda085 50%, #ff512f 100%);
       box-shadow: 0 0 25px rgba(255, 215, 0, 0.85), inset 0 3px 8px rgba(255, 255, 255, 0.9);
@@ -69,20 +63,16 @@
       background: rgba(255, 255, 255, 0.75); box-shadow: 0 0 10px #fff; z-index: 2;
     }
     .tile.long::after { content: 'HOLD ♫'; font-size: 13px; letter-spacing: 1px; }
-
-    /* Полоса заполнения внутри длинной плитки при удержании */
     .hold-fill {
       position: absolute; bottom: 0; left: 0; right: 0; height: 0%;
       background: linear-gradient(0deg, #ffffff 0%, #ffd700 100%);
       opacity: 0.85; z-index: 1; pointer-events: none;
     }
-
     .tile.holding {
       box-shadow: 0 0 35px #ffd700, 0 0 60px #ff007f;
       transform: scale(1.03);
     }
     .tile.hit { background: #fff; opacity: 0; transform: scale(1.2); transition: all 0.16s; }
-
     .star-spark {
       position: fixed; pointer-events: none; font-size: 22px; z-index: 30;
       text-shadow: 0 0 12px #ffd700, 0 0 22px #ffffff;
@@ -93,7 +83,6 @@
       60%  { opacity: 1; }
       100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.4) rotate(180deg); }
     }
-
     #overlay {
       position: fixed; inset: 0; background: rgba(9, 5, 20, 0.93);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -141,7 +130,6 @@
     </div>
     <button id="play-btn" onclick="startGame()">▶ ИГРАТЬ</button>
   </div>
-
   <script>
     const tg = window.Telegram ? window.Telegram.WebApp : null;
     if (tg) { tg.ready(); tg.expand(); }
@@ -153,20 +141,18 @@
     const overlay = document.getElementById('overlay');
     const bestValEl = document.getElementById('best-val');
 
-    // Мелодия "Bella Ciao":
-    // type: 'short' (короткая быстрая), 'norm' (обычная), 'long' (длинная тянущаяся!)
     const bellaCiao = [
       { f: 329.63, type: 'short', gap: 110 },
       { f: 440.00, type: 'short', gap: 110 },
       { f: 493.88, type: 'short', gap: 110 },
       { f: 523.25, type: 'norm',  gap: 145 },
-      { f: 440.00, type: 'long',  gap: 290 }, // длинная тянущаяся нота!
+      { f: 440.00, type: 'long',  gap: 290 },
 
       { f: 329.63, type: 'short', gap: 110 },
       { f: 440.00, type: 'short', gap: 110 },
       { f: 493.88, type: 'short', gap: 110 },
       { f: 523.25, type: 'norm',  gap: 145 },
-      { f: 440.00, type: 'long',  gap: 290 }, // длинная нота!
+      { f: 440.00, type: 'long',  gap: 290 },
 
       { f: 329.63, type: 'short', gap: 110 },
       { f: 440.00, type: 'short', gap: 110 },
@@ -179,7 +165,7 @@
       { f: 440.00, type: 'short', gap: 110 },
       { f: 659.25, type: 'norm',  gap: 165 },
       { f: 659.25, type: 'norm',  gap: 165 },
-      { f: 659.25, type: 'long',  gap: 300 }, // Bella ciao, ciao, cia-o-o!
+      { f: 659.25, type: 'long',  gap: 300 },
 
       { f: 587.33, type: 'short', gap: 110 },
       { f: 659.25, type: 'short', gap: 110 },
@@ -300,7 +286,6 @@
       if (laneIdx === lastLane) laneIdx = (laneIdx + 1) % 4;
       lastLane = laneIdx;
 
-      // Разная высота плитки в зависимости от типа ноты!
       const h = note.type === 'long' ? 255 : (note.type === 'short' ? 92 : 135);
 
       const el = document.createElement('div');
@@ -345,7 +330,6 @@
         setTimeout(() => flash.classList.remove('active'), 120);
 
         if (note.type === 'long') {
-          // Начинаем удержание длинной клавиши
           tileObj.hit = true;
           tileObj.holding = true;
           el.classList.add('holding');
@@ -356,7 +340,6 @@
           comboEl.innerText = '🔥 ДЕРЖИ НОТУ! x' + combo;
           if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
         } else {
-          // Короткая или обычная клавиша
           tileObj.hit = true;
           el.classList.add('hit');
           spawnStarBurst(cx, cy, 8);
@@ -413,7 +396,6 @@
         t.y += move;
         t.el.style.top = t.y + 'px';
 
-        // Если игрок зажал и держит длинную золотую плитку — заполняем её и начисляем очки!
         if (t.holding && t.fillEl) {
           t.holdProgress = Math.min(100, t.holdProgress + (dt * 145));
           t.fillEl.style.height = t.holdProgress + '%';
@@ -432,3 +414,13 @@
           }
         }
 
+        if (!t.hit && (t.y + t.h) > maxH - 25) {
+          running = false;
+          cancelAnimationFrame(animId);
+          if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+          if (score > bestScore) {
+            bestScore = score;
+            localStorage.setItem('bc_best', String(bestScore));
+            bestValEl.innerText = bestScore;
+          }
+          document.getElementById('ov-title').innerText = '🎹 НОТА УПУЩЕНА';
