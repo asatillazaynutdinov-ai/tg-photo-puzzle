@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Фото-мозаика</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://telegram.org"></script>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     body {
@@ -139,11 +139,11 @@
 
     if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) {
       const startParam = tg.initDataUnsafe.start_param;
-      if (startParam.startsWith('p_')) {
-        const parts = startParam.slice(2).split('_');
-        fileId = parts.at(0);
-        mode = parseInt(parts.at(1)) || 20;
-        hasVoice = parts.at(2) === '1';
+      if (startParam.startsWith('p-') || startParam.startsWith('p_')) {
+        const parts = startParam.slice(2).split(/[-_]/);
+        fileId = parts[0];
+        mode = parseInt(parts[1]) || 20;
+        hasVoice = parts[2] === '1';
       }
     }
 
