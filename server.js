@@ -1,23 +1,78 @@
 const express = require('express');
 const TelegramBot = require('node-telegram-bot-api');
 const path = require('path');
-const fs = require('fs');
 
 const token = process.env.BOT_TOKEN;
 const appUrl = process.env.APP_URL;
+const dbChannel = process.env.DB_CHANNEL_ID || '@hfxrtg';
 
 const bot = new TelegramBot(token, { polling: true });
 const app = express();
 
-const DB_FILE = path.join(__dirname, 'db.json');
-let db = { counter: 1, items: {} };
-if (fs.existsSync(DB_FILE)) {
-  try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch (e) {}
-}
-function saveDb() {
-  try { fs.writeFileSync(DB_FILE, JSON.stringify(db)); } catch (e) {}
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+let db = { counter: 1, items: {}, leaderboard: [] };
+let dbMessageId = null;
+let dbLoaded = false;
+
+async function initDbFromChannel() {
+  if (dbLoaded) return;
+  try {
+    const chat = await bot.getChat(dbChannel);
+    if (chat.pinned_message && chat.pinned_message.text) {
+      dbMessageId = chat.pinned_message.message_id;
+      const parsed = JSON.parse(chat.pinned_message.text);
+      if (parsed && typeof parsed === 'object') {
+        db = {
+          counter: parsed.counter || 1,
+          items: parsed.items || {},
+          leaderboard: Array.isArray(parsed.leaderboard) ? parsed.leaderboard : []
+        };
+        dbLoaded = true;
+        console.log('База загружена из канала! Игроков в топе:', db.leaderboard.length);
+        return;
+      }
+    }
+  } catch (e) {
+    console.log('Закреплённой базы пока нет или ошибка чтения:', e.message);
+  }
+
+  try {
+    const sent = await bot.sendMessage(dbChannel, JSON.stringify(db));
+    dbMessageId = sent.message_id;
+    await bot.pinChatMessage(dbChannel, dbMessageId, { disable_notification: true });
+    dbLoaded = true;
+    console.log('Создана новая база в канале!');
+  } catch (e) {
+    console.error('Ошибка создания базы в канале:', e.message);
+  }
 }
 
+let saveTimeout = null;
+function saveDb() {
+  if (saveTimeout) clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(async () => {
+    try {
+      if (!dbLoaded) await initDbFromChannel();
+      const keys = Object.keys(db.items);
+      if (keys.length > 60) {
+        keys.slice(0, keys.length - 60).forEach((k) => delete db.items[k]);
+      }
+      const payload = JSON.stringify(db);
+      if (dbMessageId) {
+        await bot.editMessageText(payload, {
+          chat_id: dbChannel,
+          message_id: dbMessageId
+        });
+      }
+    } catch (e) {
+      console.error('Ошибка сохранения в канал:', e.message);
+    }
+  }, 500);
+}
+
+initDbFromChannel();
 function escapeXml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -46,7 +101,6 @@ const EMOJI_GRADIENTS = [
 ];
 
 const userDrafts = {};
-app.use(express.static(path.join(__dirname, 'public')));
 
 async function sendPhotoByIdOrBase(res, fileOrBase) {
   if (!fileOrBase || fileOrBase.startsWith('base:')) {
@@ -73,6 +127,7 @@ async function sendPhotoByIdOrBase(res, fileOrBase) {
 
 app.get('/photo1/:shortId', async (req, res) => {
   try {
+    if (!dbLoaded) await initDbFromChannel();
     const item = db.items[req.params.shortId];
     if (!item) return sendPhotoByIdOrBase(res, 'base:gift');
     await sendPhotoByIdOrBase(res, item.file1);
@@ -83,6 +138,7 @@ app.get('/photo1/:shortId', async (req, res) => {
 
 app.get('/photo2/:shortId', async (req, res) => {
   try {
+    if (!dbLoaded) await initDbFromChannel();
     const item = db.items[req.params.shortId];
     if (!item) return sendPhotoByIdOrBase(res, 'base:love');
     const targetFile = item.file2 || item.file1;
@@ -94,6 +150,7 @@ app.get('/photo2/:shortId', async (req, res) => {
 
 app.get('/voice/:shortId', async (req, res) => {
   try {
+    if (!dbLoaded) await initDbFromChannel();
     const item = db.items[req.params.shortId];
     if (!item || !item.voice) return res.status(404).send('Нет звука');
     const fileLink = await bot.getFileLink(item.voice);
@@ -105,6 +162,7 @@ app.get('/voice/:shortId', async (req, res) => {
     res.status(404).send('Ошибка звука');
   }
 });
+
 function sendWelcomeAndStep1(chatId) {
   delete userDrafts[chatId];
   const text =
@@ -113,14 +171,14 @@ function sendWelcomeAndStep1(chatId) {
     '1️⃣ Отправь **1-е фото, стикер или смайлик** — друг будет собирать его из кусочков.\n' +
     '2️⃣ Добавь **2-е фото / стикер / смайлик** и **голосовое** — они откроются после сборки!\n' +
     '3️⃣ Отправь игру другу в **1 нажатие**.\n\n' +
-    '🎹 *Или нажми кнопку ниже, чтобы сыграть в Billie Jean Piano!*';
+    '🎹 *Или нажми кнопку ниже, чтобы сыграть в Piano!*';
 
   bot.sendMessage(chatId, text, {
     parse_mode: 'Markdown',
     reply_markup: {
       inline_keyboard: [
         [{ text: '🖼 Выбрать базовое фото для мозаики', callback_data: 'choosebase-1' }],
-        [{ text: '🎹 Играть в Billie Jean Piano', web_app: { url: appUrl + '/piano.html' } }]
+        [{ text: '🎹 Играть в Magic Piano', web_app: { url: appUrl + '/piano.html' } }]
       ]
     }
   });
@@ -139,7 +197,7 @@ function sendStep2Prompt(chatId) {
 }
 
 bot.onText(/\/piano/, (msg) => {
-  bot.sendMessage(msg.chat.id, '🎹 *Billie Jean Piano готова!* Нажми кнопку ниже:', {
+  bot.sendMessage(msg.chat.id, '🎹 *Magic Piano готова!* Нажми кнопку ниже:', {
     parse_mode: 'Markdown',
     reply_markup: {
       inline_keyboard: [[{ text: '▶ Запустить Piano', web_app: { url: appUrl + '/piano.html' } }]]
@@ -162,8 +220,8 @@ bot.onText(/\/start(.*)/, (msg, match) => {
   }
   sendWelcomeAndStep1(msg.chat.id);
 });
-
 bot.on('photo', (msg) => {
+  if (msg.chat.type !== 'private') return;
   const chatId = msg.chat.id;
   const bestPhoto = msg.photo.at(-1);
   if (!userDrafts[chatId] || userDrafts[chatId].step === 1) {
@@ -178,6 +236,7 @@ bot.on('photo', (msg) => {
 });
 
 bot.on('message', (msg) => {
+  if (msg.chat.type !== 'private') return;
   const chatId = msg.chat.id;
   if (msg.sticker) {
     const isAnimated = msg.sticker.is_animated || msg.sticker.is_video;
@@ -220,9 +279,10 @@ function askVoice(chatId) {
   });
 }
 
-function finishDraftAndAskDifficulty(chatId) {
+async function finishDraftAndAskDifficulty(chatId) {
   const draft = userDrafts[chatId];
   if (!draft) return;
+  if (!dbLoaded) await initDbFromChannel();
   const shortId = String(db.counter++);
   const hasVoice = draft.voice ? '1' : '0';
   db.items[shortId] = { file1: draft.file1, file2: draft.file2, voice: draft.voice };
@@ -321,49 +381,16 @@ bot.on('callback_query', async (query) => {
     console.error(err);
   }
 });
-app.use(express.json());
 
-app.get('/api/leaderboard', (req, res) => {
+app.get('/api/leaderboard', async (req, res) => {
+  if (!dbLoaded) await initDbFromChannel();
   const list = Array.isArray(db.leaderboard) ? db.leaderboard : [];
   res.json(list.slice(0, 10));
 });
 
-app.post('/api/score', (req, res) => {
+app.post('/api/score', async (req, res) => {
   try {
-    const { userId, name, score } = req.body || {};
-    const numScore = parseInt(score) || 0;
-    if (!userId || numScore <= 0) return res.json({ ok: true });
-
-    if (!Array.isArray(db.leaderboard)) db.leaderboard = [];
-    const cleanName = String(name || 'Игрок').slice(0, 22);
-    const existing = db.leaderboard.find((u) => String(u.userId) === String(userId));
-
-    if (existing) {
-      if (numScore > existing.score) {
-        existing.score = numScore;
-        existing.name = cleanName;
-      }
-    } else {
-      db.leaderboard.push({ userId: String(userId), name: cleanName, score: numScore });
-    }
-
-    db.leaderboard.sort((a, b) => b.score - a.score);
-    db.leaderboard = db.leaderboard.slice(0, 20);
-    saveDb();
-    res.json({ ok: true, leaderboard: db.leaderboard.slice(0, 10) });
-  } catch (e) {
-    res.json({ ok: false });
-  }
-});
-app.use(express.json());
-
-app.get('/api/leaderboard', (req, res) => {
-  const list = Array.isArray(db.leaderboard) ? db.leaderboard : [];
-  res.json(list.slice(0, 10));
-});
-
-app.post('/api/score', (req, res) => {
-  try {
+    if (!dbLoaded) await initDbFromChannel();
     const { userId, name, score } = req.body || {};
     const numScore = parseInt(score) || 0;
     if (!userId || numScore <= 0) return res.json({ ok: true });
@@ -382,9 +409,9 @@ app.post('/api/score', (req, res) => {
     }
 
     db.leaderboard.sort((a, b) => b.score - a.score);
-    db.leaderboard = db.leaderboard.slice(0, 20);
+    db.leaderboard = db.leaderboard.slice(0, 10);
     saveDb();
-    res.json({ ok: true, leaderboard: db.leaderboard.slice(0, 10) });
+    res.json({ ok: true, leaderboard: db.leaderboard });
   } catch (e) {
     res.json({ ok: false });
   }
