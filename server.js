@@ -355,6 +355,40 @@ app.post('/api/score', (req, res) => {
     res.json({ ok: false });
   }
 });
+app.use(express.json());
+
+app.get('/api/leaderboard', (req, res) => {
+  const list = Array.isArray(db.leaderboard) ? db.leaderboard : [];
+  res.json(list.slice(0, 10));
+});
+
+app.post('/api/score', (req, res) => {
+  try {
+    const { userId, name, score } = req.body || {};
+    const numScore = parseInt(score) || 0;
+    if (!userId || numScore <= 0) return res.json({ ok: true });
+
+    if (!Array.isArray(db.leaderboard)) db.leaderboard = [];
+    const cleanName = String(name || 'Игрок').trim().slice(0, 20) || 'Игрок';
+    const existing = db.leaderboard.find((u) => String(u.userId) === String(userId));
+
+    if (existing) {
+      existing.name = cleanName;
+      if (numScore > existing.score) {
+        existing.score = numScore;
+      }
+    } else {
+      db.leaderboard.push({ userId: String(userId), name: cleanName, score: numScore });
+    }
+
+    db.leaderboard.sort((a, b) => b.score - a.score);
+    db.leaderboard = db.leaderboard.slice(0, 20);
+    saveDb();
+    res.json({ ok: true, leaderboard: db.leaderboard.slice(0, 10) });
+  } catch (e) {
+    res.json({ ok: false });
+  }
+});
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
