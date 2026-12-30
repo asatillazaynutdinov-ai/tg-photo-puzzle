@@ -424,3 +424,18 @@
             bestValEl.innerText = bestScore;
           }
           document.getElementById('ov-title').innerText = '🎹 НОТА УПУЩЕНА';
+          document.getElementById('ov-desc').innerText = 'Счёт: ' + score + ' очков (' + starsEl.innerText + ')';
+          document.getElementById('play-btn').innerText = '🔄 СЫГРАТЬ ЕЩЁ РАЗ';
+          overlay.style.display = 'flex';
+          return;
+        }
+        if (t.y > maxH + 150) {
+          t.el.remove();
+          tiles.splice(i, 1);
+        }
+      }
+      animId = requestAnimationFrame(loop);
+    }
+  </script>
+</body>
+</html>
