@@ -431,8 +431,6 @@
           setTimeout(() => el.remove(), 150);
         }
       };
-
-      el.addEventListener('pointerup', stopHold);
       el.addEventListener('pointercancel', stopHold);
       el.addEventListener('pointerleave', stopHold);
       laneEl.appendChild(el);
