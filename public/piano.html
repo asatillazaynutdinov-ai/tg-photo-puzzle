@@ -76,7 +76,7 @@
 </head>
 <body>
   <div id="hud">
-    <div><span id="song-badge">🕺 BILLIE JEAN — REMIX</span><span id="stars">☆☆☆</span></div>
+    <div><span id="song-badge">🕺 MICHAEL JACKSON — BILLIE JEAN</span><span id="stars">☆☆☆</span></div>
     <div id="score">0</div>
     <div id="combo"></div>
   </div>
@@ -90,72 +90,21 @@
   <div id="overlay">
     <h1 id="ov-title">🕺 BILLIE JEAN</h1>
     <div id="best-box">🏆 ЛУЧШИЙ СЧЁТ: <span id="best-val">0</span></div>
-    <p id="ov-desc">Попадай в ритм! Каждый удар играет бас, бит и вокальную партию трека.</p>
+    <p id="ov-desc">Нажимай на плитки в ритм трека Michael Jackson — Billie Jean!</p>
     <div class="mode-row">
       <div class="mode-btn active" id="btn-norm" onclick="setMode('normal')">😎 Нормально</div>
       <div class="mode-btn" id="btn-hard" onclick="setMode('hard')">🔥 Хардкор</div>
     </div>
     <button id="play-btn" onclick="startGame()">▶ ИГРАТЬ</button>
   </div>
+
+  <audio id="bg-track" src="michael_jackson_this_is_it_13%20-%20Billie%20Jean.mp3" preload="auto" loop></audio>
+
   <script>
     const tg = window.Telegram ? window.Telegram.WebApp : null;
     if (tg) { tg.ready(); tg.expand(); }
 
-    let audioCtx = null;
-    const bassLine = [185, 138.59, 164.81, 185, 164.81, 138.59, 123.47, 138.59];
-    const vocalLead = [
-      369.99, 0, 329.63, 0, 369.99, 0, 329.63, 0,
-      369.99, 329.63, 369.99, 440, 493.88, 440, 369.99, 329.63,
-      369.99, 329.63, 369.99, 440, 493.88, 440, 369.99, 329.63,
-      554.37, 493.88, 440, 493.88, 554.37, 493.88, 440, 369.99,
-      440, 369.99, 329.63, 369.99, 440, 369.99, 329.63, 277.18
-    ];
-    let stepIndex = 0;
-
-    function playStep() {
-      try {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        const now = audioCtx.currentTime;
-
-        const kick = audioCtx.createOscillator();
-        const kGain = audioCtx.createGain();
-        kick.frequency.setValueAtTime(stepIndex % 2 === 0 ? 140 : 220, now);
-        kick.frequency.exponentialRampToValueAtTime(45, now + 0.13);
-        kGain.gain.setValueAtTime(0.45, now);
-        kGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-        kick.connect(kGain); kGain.connect(audioCtx.destination);
-        kick.start(now); kick.stop(now + 0.15);
-
-        const bOsc = audioCtx.createOscillator();
-        const bGain = audioCtx.createGain();
-        bOsc.type = 'sawtooth';
-        bOsc.frequency.setValueAtTime(bassLine.at(stepIndex % bassLine.length), now);
-        bGain.gain.setValueAtTime(0.22, now);
-        bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-        bOsc.connect(bGain); bGain.connect(audioCtx.destination);
-        bOsc.start(now); bOsc.stop(now + 0.35);
-
-        const lFreq = vocalLead.at(stepIndex % vocalLead.length);
-        if (lFreq > 0) {
-          const lOsc = audioCtx.createOscillator();
-          const lfo = audioCtx.createOscillator();
-          const lfoG = audioCtx.createGain();
-          const lGain = audioCtx.createGain();
-          lOsc.type = 'triangle';
-          lOsc.frequency.setValueAtTime(lFreq, now);
-          lfo.frequency.value = 6.5; lfoG.gain.value = 5;
-          lfo.connect(lfoG); lfoG.connect(lOsc.frequency);
-          lGain.gain.setValueAtTime(0.38, now);
-          lGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-          lOsc.connect(lGain); lGain.connect(audioCtx.destination);
-          lOsc.start(now); lfo.start(now);
-          lOsc.stop(now + 0.42); lfo.stop(now + 0.42);
-        }
-        stepIndex++;
-      } catch (e) {}
-    }
-
+    const bgTrack = document.getElementById('bg-track');
     const lanes = document.querySelectorAll('.lane');
     const scoreEl = document.getElementById('score');
     const comboEl = document.getElementById('combo');
@@ -183,13 +132,17 @@
     function startGame() {
       tiles.forEach(t => t.el.remove());
       tiles = [];
-      score = 0; combo = 0; stepIndex = 0;
+      score = 0; combo = 0;
       speed = gameMode === 'hard' ? 7.8 : 5.8;
       scoreEl.innerText = '0';
       comboEl.innerText = '';
       starsEl.innerText = '☆☆☆';
       overlay.style.display = 'none';
       running = true;
+
+      bgTrack.currentTime = 0;
+      bgTrack.play().catch(() => {});
+
       spawnWave();
       loop();
     }
@@ -209,7 +162,9 @@
         el.classList.add('hit');
         flash.classList.add('active');
         setTimeout(() => flash.classList.remove('active'), 110);
-        playStep();
+
+        if (bgTrack.paused) bgTrack.play().catch(() => {});
+
         combo++;
         score += isDouble ? 15 : 10;
         speed += gameMode === 'hard' ? 0.08 : 0.055;
@@ -248,6 +203,7 @@
         if (!t.hit && t.y > maxH - 35) {
           running = false;
           cancelAnimationFrame(animId);
+          bgTrack.pause();
           if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
           if (score > bestScore) {
             bestScore = score;
