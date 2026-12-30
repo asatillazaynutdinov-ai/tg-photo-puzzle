@@ -3,72 +3,81 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Billie Jean — Star Rhythm Piano</title>
+  <title>Billie Jean — Guitar Hero</title>
   <script src="https://telegram.org"></script>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0; padding: 0;
-      background: radial-gradient(circle at 50% 20%, #3b0d6b 0%, #140826 55%, #070913 100%);
+      background: radial-gradient(circle at 50% 20%, #4a0033 0%, #160524 55%, #06070d 100%);
       color: #fff; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       height: 100vh; overflow: hidden; display: flex; flex-direction: column;
     }
-    #hud { position: absolute; top: 12px; width: 100%; text-align: center; z-index: 10; pointer-events: none; }
+    #hud { position: absolute; top: 10px; width: 100%; text-align: center; z-index: 10; pointer-events: none; }
     #song-badge {
       display: inline-block; font-size: 11px; font-weight: 800;
-      background: rgba(255, 215, 0, 0.15); color: #ffd700;
-      border: 1px solid rgba(255, 215, 0, 0.45); padding: 4px 12px; border-radius: 20px;
+      background: rgba(255, 0, 127, 0.2); color: #ff66b2;
+      border: 1px solid rgba(255, 0, 127, 0.5); padding: 4px 12px; border-radius: 20px;
     }
     #stars { display: inline-block; font-size: 16px; margin-left: 8px; }
-    #score { font-size: 48px; font-weight: 900; text-shadow: 0 0 22px #00e5ff, 0 0 40px #7000ff; }
-    #combo { font-size: 15px; font-weight: 900; color: #ff2a85; height: 22px; }
+    #score { font-size: 46px; font-weight: 900; text-shadow: 0 0 22px #ff007f, 0 0 40px #00e5ff; }
+    #combo { font-size: 15px; font-weight: 900; color: #ffd700; height: 22px; }
     #game-area {
       position: relative; flex: 1; width: 100%; max-width: 480px; margin: 0 auto;
       display: grid; grid-template-columns: repeat(4, 1fr);
-      border-left: 1px solid rgba(0, 229, 255, 0.2); border-right: 1px solid rgba(0, 229, 255, 0.2);
+      background: linear-gradient(180deg, rgba(15, 5, 30, 0.4) 0%, rgba(30, 10, 50, 0.85) 100%);
+      border-left: 2px solid rgba(255, 0, 127, 0.35); border-right: 2px solid rgba(255, 0, 127, 0.35);
     }
-    .lane { border-right: 1px solid rgba(255, 255, 255, 0.1); position: relative; height: 100%; overflow: hidden; }
-    .lane:last-child { border-right: none; }
+    .lane { position: relative; height: 100%; overflow: hidden; }
+    /* Неоновые гитарные струны по центру каждой дорожки */
+    .lane::before {
+      content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(0,229,255,0.45));
+      transform: translateX(-50%); pointer-events: none;
+    }
     .lane-flash {
       position: absolute; inset: 0;
-      background: linear-gradient(180deg, transparent 20%, rgba(255, 215, 0, 0.45) 100%);
-      opacity: 0; pointer-events: none; transition: opacity 0.2s;
+      background: linear-gradient(180deg, transparent 20%, rgba(255, 215, 0, 0.5) 100%);
+      opacity: 0; pointer-events: none; transition: opacity 0.15s;
     }
     .lane-flash.active { opacity: 1; transition: none; }
-    #hit-line {
-      position: absolute; bottom: 16%; width: 100%; height: 6px;
-      background: linear-gradient(90deg, #ff007f, #ffd700, #00e5ff, #ff007f);
-      box-shadow: 0 0 22px #ffd700; pointer-events: none; z-index: 5;
-      transition: transform 0.08s;
+    /* Кольца на струнах внизу как в Guitar Hero */
+    #fret-bar {
+      position: absolute; bottom: 15%; width: 100%; height: 64px;
+      display: grid; grid-template-columns: repeat(4, 1fr); align-items: center;
+      pointer-events: none; z-index: 3;
+      border-top: 2px solid rgba(255, 215, 0, 0.5);
+      border-bottom: 2px solid rgba(255, 215, 0, 0.5);
+      background: rgba(255, 215, 0, 0.06);
     }
-    #hit-line.beat { transform: scaleY(1.8); }
+    .fret-ring {
+      width: 54px; height: 54px; margin: 0 auto; border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.35);
+      box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.2);
+    }
+    /* Гитарные ноты (круглые неоновые фишки) */
     .tile {
-      position: absolute; width: 90%; left: 5%; height: 120px; border-radius: 16px;
-      background: linear-gradient(180deg, #00f2fe 0%, #4facfe 45%, #7000ff 100%);
-      border: 1px solid rgba(255, 255, 255, 0.6);
-      box-shadow: 0 0 20px rgba(0, 242, 254, 0.75), inset 0 3px 6px rgba(255, 255, 255, 0.8);
-      cursor: pointer; z-index: 4; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px;
+      position: absolute; width: 78%; left: 11%; height: 74px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ffffff 0%, #00f2fe 25%, #0066ff 85%);
+      border: 3px solid #fff;
+      box-shadow: 0 0 22px #00f2fe, inset 0 -4px 8px rgba(0, 0, 0, 0.5);
+      cursor: pointer; z-index: 4; display: flex; align-items: center; justify-content: center;
     }
-    .tile::after { content: '♪'; font-size: 22px; color: #fff; }
+    .tile::after { content: '🎸'; font-size: 24px; }
     .tile.double {
-      background: linear-gradient(180deg, #ff0844 0%, #ffb199 100%);
-      box-shadow: 0 0 22px rgba(255, 8, 68, 0.85), inset 0 3px 6px rgba(255, 255, 255, 0.8);
+      background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ff0844 30%, #990026 85%);
+      box-shadow: 0 0 25px #ff0844, inset 0 -4px 8px rgba(0, 0, 0, 0.5);
     }
     .tile.rapid {
-      height: 95px;
-      background: linear-gradient(180deg, #f6d365 0%, #fda085 100%);
-      box-shadow: 0 0 22px rgba(253, 160, 133, 0.85), inset 0 3px 6px rgba(255, 255, 255, 0.9);
+      background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ffd700 30%, #ff6a00 85%);
+      box-shadow: 0 0 25px #ffd700, inset 0 -4px 8px rgba(0, 0, 0, 0.5);
     }
-    .tile.hit { background: #ffd700; opacity: 0; transform: scale(1.3); transition: all 0.14s; }
+    .tile.hit { background: #fff; opacity: 0; transform: scale(1.45); transition: all 0.12s; }
 
-    /* Блестящие звёздочки при нажатии */
     .star-spark {
-      position: fixed;
-      pointer-events: none;
-      font-size: 22px;
-      z-index: 30;
-      text-shadow: 0 0 12px #ffd700, 0 0 20px #ffffff;
-      animation: starFly 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      position: fixed; pointer-events: none; font-size: 22px; z-index: 30;
+      text-shadow: 0 0 12px #ffd700, 0 0 22px #ff007f;
+      animation: starFly 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
     @keyframes starFly {
       0%   { opacity: 1; transform: translate(-50%, -50%) scale(0.4) rotate(0deg); }
@@ -77,12 +86,12 @@
     }
 
     #overlay {
-      position: fixed; inset: 0; background: rgba(9, 5, 20, 0.92);
+      position: fixed; inset: 0; background: rgba(9, 5, 20, 0.93);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       z-index: 20; text-align: center; padding: 20px;
     }
     h1 {
-      font-size: 34px; margin: 0 0 6px;
+      font-size: 32px; margin: 0 0 6px;
       background: linear-gradient(90deg, #ffd700, #ff007f, #00e5ff);
       -webkit-background-clip: text; -webkit-text-fill-color: transparent;
     }
@@ -93,16 +102,16 @@
       background: rgba(255, 255, 255, 0.1); color: #fff;
       border: 2px solid rgba(255, 255, 255, 0.25); padding: 10px 18px; border-radius: 20px; font-weight: 800; cursor: pointer;
     }
-    .mode-btn.active { background: rgba(0, 229, 255, 0.2); border-color: #00e5ff; }
+    .mode-btn.active { background: rgba(255, 0, 127, 0.25); border-color: #ff007f; }
     #play-btn {
-      background: linear-gradient(90deg, #ffd700, #ff6a00); color: #000; border: none;
+      background: linear-gradient(90deg, #ff007f, #ffd700); color: #000; border: none;
       padding: 16px 44px; border-radius: 32px; font-size: 18px; font-weight: 900; cursor: pointer;
     }
   </style>
 </head>
 <body>
   <div id="hud">
-    <div><span id="song-badge">🕺 MICHAEL JACKSON — BILLIE JEAN</span><span id="stars">☆☆☆</span></div>
+    <div><span id="song-badge">🎸 BILLIE JEAN — ROCK GUITAR</span><span id="stars">☆☆☆</span></div>
     <div id="score">0</div>
     <div id="combo"></div>
   </div>
@@ -111,26 +120,32 @@
     <div class="lane"><div class="lane-flash"></div></div>
     <div class="lane"><div class="lane-flash"></div></div>
     <div class="lane"><div class="lane-flash"></div></div>
-    <div id="hit-line"></div>
+    <div id="fret-bar">
+      <div class="fret-ring"></div>
+      <div class="fret-ring"></div>
+      <div class="fret-ring"></div>
+      <div class="fret-ring"></div>
+    </div>
   </div>
   <div id="overlay">
-    <h1 id="ov-title">🕺 BILLIE JEAN</h1>
+    <h1 id="ov-title">🎸 GUITAR HERO</h1>
     <div id="best-box">🏆 ЛУЧШИЙ СЧЁТ: <span id="best-val">0</span></div>
-    <p id="ov-desc">Лови ритм! Одиночные ноты, быстрые серии и двойные аккорды со звёздами.</p>
+    <p id="ov-desc">Быстрый драйв на 4 струнах! Бей по нотам в потоке и выбивай звёзды.</p>
     <div class="mode-row">
-      <div class="mode-btn active" id="btn-norm" onclick="setMode('normal')">😎 Нормально</div>
-      <div class="mode-btn" id="btn-hard" onclick="setMode('hard')">🔥 Хардкор</div>
+      <div class="mode-btn active" id="btn-norm" onclick="setMode('normal')">⚡ Драйв</div>
+      <div class="mode-btn" id="btn-hard" onclick="setMode('hard')">🔥 Рок-Соло</div>
     </div>
-    <button id="play-btn" onclick="startGame()">▶ ИГРАТЬ</button>
+    <button id="play-btn" onclick="startGame()">▶ ВРУБИТЬ ГИТАРУ</button>
   </div>
 
   <audio id="bg-track" src="michael_jackson_this_is_it_13%20-%20Billie%20Jean.mp3" preload="auto" loop></audio>
+
+
   <script>
     const tg = window.Telegram ? window.Telegram.WebApp : null;
     if (tg) { tg.ready(); tg.expand(); }
 
     const bgTrack = document.getElementById('bg-track');
-    const hitLine = document.getElementById('hit-line');
     const lanes = document.querySelectorAll('.lane');
     const scoreEl = document.getElementById('score');
     const comboEl = document.getElementById('combo');
@@ -138,49 +153,48 @@
     const overlay = document.getElementById('overlay');
     const bestValEl = document.getElementById('best-val');
 
-    // Функция взрыва блестящих звёздочек при каждом нажатии
     function spawnStarBurst(x, y) {
-      const icons = ['⭐', '✨', '🌟', '💫'];
-      for (let i = 0; i < 8; i++) {
+      const icons = ['⭐', '✨', '⚡', '🌟', '💫'];
+      for (let i = 0; i < 9; i++) {
         const s = document.createElement('div');
         s.className = 'star-spark';
         s.innerText = icons[i % icons.length];
         s.style.left = x + 'px';
         s.style.top = y + 'px';
-        const angle = (Math.PI * 2 * i) / 8 + (Math.random() * 0.4);
-        const dist = 55 + Math.random() * 65;
+        const angle = (Math.PI * 2 * i) / 9 + (Math.random() * 0.35);
+        const dist = 55 + Math.random() * 70;
         s.style.setProperty('--dx', Math.cos(angle) * dist + 'px');
-        s.style.setProperty('--dy', Math.sin(angle) * dist - 20 + 'px');
+        s.style.setProperty('--dy', Math.sin(angle) * dist - 25 + 'px');
         document.body.appendChild(s);
-        setTimeout(() => s.remove(), 650);
+        setTimeout(() => s.remove(), 600);
       }
     }
 
-    // Аккорды Billie Jean для живого отклика клавиш
+    // Сочный звук электрогитары при ударе по струне
     let audioCtx = null;
-    const pianoNotes = [369.99, 440.00, 554.37, 415.30, 493.88, 622.25, 440.00, 554.37];
+    const guitarRiff = [185.00, 220.00, 246.94, 277.18, 329.63, 369.99, 329.63, 277.18];
     let noteStep = 0;
 
-    function playKeyAccent() {
+    function playGuitarPluck() {
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === 'suspended') audioCtx.resume();
         const now = audioCtx.currentTime;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(pianoNotes[noteStep % pianoNotes.length], now);
-        gain.gain.setValueAtTime(0.28, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(guitarRiff[noteStep % guitarRiff.length], now);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         osc.start(now);
-        osc.stop(now + 0.25);
+        osc.stop(now + 0.18);
         noteStep++;
       } catch (e) {}
     }
 
-    let bestScore = parseInt(localStorage.getItem('bj_best') || '0');
+    let bestScore = parseInt(localStorage.getItem('bj_guitar_best') || '0');
     bestValEl.innerText = bestScore;
     let gameMode = 'normal';
     let tiles = [];
@@ -189,26 +203,25 @@
     let running = false;
     let animId = null;
 
-    // Ритм Billie Jean (117 BPM -> делим удар на 2 восьмые доли для динамики)
+    // Быстрый шаг 16-ми долями (каждые 0.128 сек) — без долгих пауз!
     const BPM = 117;
-    const EIGHTH_SEC = (60 / BPM) / 2;
+    const SIXTEENTH_SEC = (60 / BPM) / 4;
     let lastStepIdx = -1;
     let lastLane = -1;
     let lastTime = 0;
 
-    // Рисунок ритма на 16 долей:
-    // 0 = пауза, 1 = одиночная нота, 2 = быстрая серия, 3 = двойной аккорд
-    const rhythmNormal = [
-      1, 0, 1, 0,
-      1, 2, 2, 0,
+    // Плотный гитарный рисунок на 16 шагов (почти каждый такт идут ноты или переборы)
+    const riffDrive = [
+      1, 0, 2, 0,
+      1, 0, 2, 2,
       3, 0, 1, 0,
-      2, 2, 1, 0
+      2, 2, 2, 0
     ];
-    const rhythmHard = [
+    const riffSolo = [
       3, 0, 2, 2,
-      1, 2, 2, 1,
-      3, 0, 2, 2,
-      3, 2, 2, 1
+      2, 2, 3, 0,
+      2, 2, 2, 2,
+      3, 0, 2, 2
     ];
 
     function setMode(m) {
@@ -238,10 +251,10 @@
     function createTile(laneIdx, type) {
       const el = document.createElement('div');
       el.className = 'tile' + (type === 'double' ? ' double' : (type === 'rapid' ? ' rapid' : ''));
-      el.style.top = '-130px';
+      el.style.top = '-85px';
       const laneEl = lanes.item(laneIdx);
       const flash = laneEl.querySelector('.lane-flash');
-      const tileObj = { el, y: -130, hit: false };
+      const tileObj = { el, y: -85, hit: false };
 
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -249,27 +262,23 @@
         tileObj.hit = true;
         el.classList.add('hit');
         flash.classList.add('active');
-        setTimeout(() => flash.classList.remove('active'), 110);
+        setTimeout(() => flash.classList.remove('active'), 90);
 
-        // Взрыв звёздочек ровно там, где нажал палец!
         const rect = el.getBoundingClientRect();
         const cx = e.clientX || (rect.left + rect.width / 2);
         const cy = e.clientY || (rect.top + rect.height / 2);
         spawnStarBurst(cx, cy);
 
         if (bgTrack.paused) bgTrack.play().catch(() => {});
-        playKeyAccent();
-
-        const lineY = window.innerHeight * 0.84;
-        const isPerfect = Math.abs((tileObj.y + 60) - lineY) < 80;
+        playGuitarPluck();
 
         combo++;
-        score += (type === 'double' ? 20 : 10) + (isPerfect ? 5 : 0);
+        score += (type === 'double' ? 25 : 15);
         scoreEl.innerText = score;
-        comboEl.innerText = isPerfect ? '⭐ PERFECT! x' + combo : '✨ БЛЕСК! x' + combo;
-        starsEl.innerText = score >= 700 ? '⭐⭐⭐' : (score >= 350 ? '⭐⭐☆' : (score >= 150 ? '⭐☆☆' : '☆☆☆'));
-        if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred(isPerfect ? 'heavy' : 'light');
-        setTimeout(() => el.remove(), 150);
+        comboEl.innerText = combo >= 10 ? '🔥 SOLO x' + combo : '⚡ ROCK x' + combo;
+        starsEl.innerText = score >= 1200 ? '⭐⭐⭐' : (score >= 600 ? '⭐⭐☆' : (score >= 250 ? '⭐☆☆' : '☆☆☆'));
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+        setTimeout(() => el.remove(), 130);
       });
 
       laneEl.appendChild(el);
@@ -277,17 +286,13 @@
     }
 
     function spawnByPattern(stepNum) {
-      if (stepNum % 2 === 0) {
-        hitLine.classList.add('beat');
-        setTimeout(() => hitLine.classList.remove('beat'), 90);
-      }
-
-      const pattern = gameMode === 'hard' ? rhythmHard : rhythmNormal;
+      const pattern = gameMode === 'hard' ? riffSolo : riffDrive;
       const action = pattern[stepNum % pattern.length];
       if (action === 0) return;
 
-      let lane1 = Math.floor(Math.random() * 4);
-      if (lane1 === lastLane) lane1 = (lane1 + 1) % 4;
+      // Перебор по соседним струнам для удобства пальцев
+      const shift = Math.random() < 0.7 ? 1 : 2;
+      const lane1 = (lastLane + shift) % 4;
       lastLane = lane1;
 
       if (action === 1) {
@@ -306,16 +311,16 @@
       lastTime = now;
 
       const songTime = bgTrack.currentTime || (now / 1000);
-      const currentStep = Math.floor(songTime / EIGHTH_SEC);
+      const currentStep = Math.floor(songTime / SIXTEENTH_SEC);
 
       if (currentStep > lastStepIdx) {
         lastStepIdx = currentStep;
         spawnByPattern(currentStep);
       }
 
-      const targetLineY = window.innerHeight * 0.84;
-      const travelTime = EIGHTH_SEC * 4;
-      const speedPxPerSec = (targetLineY + 70) / travelTime;
+      // Быстрый полёт ноты до кольца струны за 1.15 секунды
+      const targetLineY = window.innerHeight * 0.81;
+      const speedPxPerSec = (targetLineY + 85) / 1.15;
 
       const maxH = window.innerHeight;
       for (let i = tiles.length - 1; i >= 0; i--) {
@@ -323,23 +328,23 @@
         t.y += speedPxPerSec * dt;
         t.el.style.top = t.y + 'px';
 
-        if (!t.hit && t.y > maxH - 35) {
+        if (!t.hit && t.y > maxH - 30) {
           running = false;
           cancelAnimationFrame(animId);
           bgTrack.pause();
           if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
           if (score > bestScore) {
             bestScore = score;
-            localStorage.setItem('bj_best', String(bestScore));
+            localStorage.setItem('bj_guitar_best', String(bestScore));
             bestValEl.innerText = bestScore;
           }
-          document.getElementById('ov-title').innerText = '💥 СБИЛСЯ С РИТМА';
+          document.getElementById('ov-title').innerText = '🎸 СТРУНА ПОРВАЛАСЬ';
           document.getElementById('ov-desc').innerText = 'Счёт: ' + score + ' очков (' + starsEl.innerText + ')';
           document.getElementById('play-btn').innerText = '🔄 ИГРАТЬ ЕЩЁ РАЗ';
           overlay.style.display = 'flex';
           return;
         }
-        if (t.y > maxH + 150) {
+        if (t.y > maxH + 120) {
           t.el.remove();
           tiles.splice(i, 1);
         }
@@ -349,3 +354,5 @@
   </script>
 </body>
 </html>
+
+
