@@ -45,14 +45,10 @@
       background: linear-gradient(180deg, #00f2fe 0%, #4facfe 45%, #7000ff 100%);
       border: 1px solid rgba(255, 255, 255, 0.7);
       box-shadow: 0 0 20px rgba(0, 242, 254, 0.75), inset 0 3px 6px rgba(255, 255, 255, 0.85);
-      cursor: pointer; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 10px;
+      cursor: pointer; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 12px;
       overflow: hidden;
     }
-    .tile::after { content: '♪'; font-size: 22px; color: #fff; font-weight: bold; z-index: 2; }
-    .tile.short {
-      background: linear-gradient(180deg, #ff758c 0%, #ff7eb3 100%);
-      box-shadow: 0 0 18px rgba(255, 117, 140, 0.8), inset 0 3px 6px rgba(255, 255, 255, 0.85);
-    }
+    .tile::after { content: '♪'; font-size: 24px; color: #fff; font-weight: bold; z-index: 2; }
     .tile.long {
       background: linear-gradient(180deg, #f6d365 0%, #fda085 50%, #ff512f 100%);
       box-shadow: 0 0 25px rgba(255, 215, 0, 0.85), inset 0 3px 8px rgba(255, 255, 255, 0.9);
@@ -84,27 +80,51 @@
       100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.4) rotate(180deg); }
     }
     #overlay {
-      position: fixed; inset: 0; background: rgba(9, 5, 20, 0.93);
+      position: fixed; inset: 0; background: rgba(9, 5, 20, 0.94);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      z-index: 20; text-align: center; padding: 20px;
+      z-index: 20; text-align: center; padding: 16px;
     }
     h1 {
-      font-size: 34px; margin: 0 0 6px;
+      font-size: 30px; margin: 0 0 4px;
       background: linear-gradient(90deg, #ffd700, #ff007f, #00e5ff);
       -webkit-background-clip: text; -webkit-text-fill-color: transparent;
     }
-    #best-box { font-size: 14px; color: #00e5ff; font-weight: bold; margin-bottom: 14px; }
-    p { color: #ccc; margin: 0 0 20px; font-size: 14px; max-width: 300px; }
-    .mode-row { display: flex; gap: 10px; margin-bottom: 22px; }
+    #best-box { font-size: 14px; color: #00e5ff; font-weight: bold; margin-bottom: 10px; }
+    p { color: #ccc; margin: 0 0 14px; font-size: 13px; max-width: 300px; }
+    .mode-row { display: flex; gap: 10px; margin-bottom: 14px; }
     .mode-btn {
       background: rgba(255, 255, 255, 0.1); color: #fff;
-      border: 2px solid rgba(255, 255, 255, 0.25); padding: 10px 18px; border-radius: 20px; font-weight: 800; cursor: pointer;
+      border: 2px solid rgba(255, 255, 255, 0.25); padding: 8px 16px; border-radius: 20px; font-weight: 800; cursor: pointer; font-size: 13px;
     }
     .mode-btn.active { background: rgba(0, 229, 255, 0.25); border-color: #00e5ff; }
     #play-btn {
       background: linear-gradient(90deg, #ffd700, #ff6a00); color: #000; border: none;
-      padding: 16px 44px; border-radius: 32px; font-size: 18px; font-weight: 900; cursor: pointer;
+      padding: 14px 42px; border-radius: 32px; font-size: 17px; font-weight: 900; cursor: pointer;
+      margin-bottom: 14px;
     }
+    /* Рейтинг лучших игроков */
+    #leader-box {
+      width: 100%; max-width: 320px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 215, 0, 0.35);
+      border-radius: 16px; padding: 10px 14px;
+      text-align: left;
+    }
+    #leader-title {
+      font-size: 13px; font-weight: 900; color: #ffd700;
+      text-align: center; margin-bottom: 8px; letter-spacing: 0.5px;
+    }
+    #leader-list {
+      max-height: 150px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 5px;
+      font-size: 13px;
+    }
+    .leader-row {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(0, 0, 0, 0.35); padding: 5px 10px; border-radius: 10px;
+    }
+    .leader-name { font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px; }
+    .leader-pts { font-weight: 900; color: #00e5ff; }
   </style>
 </head>
 <body>
@@ -122,13 +142,18 @@
   </div>
   <div id="overlay">
     <h1 id="ov-title">🎹 BELLA CIAO</h1>
-    <div id="best-box">🏆 ЛУЧШИЙ СЧЁТ: <span id="best-val">0</span></div>
-    <p id="ov-desc">Короткие ноты нажимай быстро, а длинные золотые клавиши — зажимай и держи!</p>
+    <div id="best-box">🏆 ТВОЙ РЕКОРД: <span id="best-val">0</span></div>
+    <p id="ov-desc">Удобные клавиши и длинные золотые ноты. Побей рекорд лидеров!</p>
     <div class="mode-row">
       <div class="mode-btn active" id="btn-norm" onclick="setMode('normal')">😎 Комфортно</div>
       <div class="mode-btn" id="btn-hard" onclick="setMode('hard')">🔥 Быстрее</div>
     </div>
     <button id="play-btn" onclick="startGame()">▶ ИГРАТЬ</button>
+
+    <div id="leader-box">
+      <div id="leader-title">👑 ТОП-10 ЛУЧШИХ ИГРОКОВ</div>
+      <div id="leader-list"><div style="text-align:center;color:#999;">Загрузка рейтинга...</div></div>
+    </div>
   </div>
   <script>
     const tg = window.Telegram ? window.Telegram.WebApp : null;
@@ -140,52 +165,96 @@
     const starsEl = document.getElementById('stars');
     const overlay = document.getElementById('overlay');
     const bestValEl = document.getElementById('best-val');
+    const leaderListEl = document.getElementById('leader-list');
 
+    // Получаем имя и ID игрока из Telegram для общего рейтинга
+    const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
+    const playerUserId = tgUser ? String(tgUser.id) : ('guest_' + (localStorage.getItem('bc_gid') || Math.floor(Math.random() * 99999)));
+    if (!tgUser) localStorage.setItem('bc_gid', playerUserId.replace('guest_', ''));
+    const playerName = tgUser ? (tgUser.first_name + (tgUser.last_name ? ' ' + tgUser.last_name : '')) : 'Игрок';
+
+    function renderLeaderboard(list) {
+      if (!Array.isArray(list) || list.length === 0) {
+        leaderListEl.innerHTML = '<div style="text-align:center;color:#aaa;">Пока пусто — стань первым! 🚀</div>';
+        return;
+      }
+      const medals = ['🥇', '🥈', '🥉'];
+      leaderListEl.innerHTML = list.map((item, idx) => {
+        const badge = medals[idx] || ('#' + (idx + 1));
+        const isMe = String(item.userId) === playerUserId;
+        return '<div class="leader-row" style="' + (isMe ? 'border:1px solid #ffd700;' : '') + '">' +
+               '<span class="leader-name">' + badge + ' ' + item.name + (isMe ? ' (Ты)' : '') + '</span>' +
+               '<span class="leader-pts">' + item.score + '</span></div>';
+      }).join('');
+    }
+
+    function loadLeaderboard() {
+      fetch('/api/leaderboard')
+        .then(r => r.json())
+        .then(renderLeaderboard)
+        .catch(() => {});
+    }
+
+    function submitScore(finalScore) {
+      if (finalScore <= 0) return;
+      fetch('/api/score', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: playerUserId, name: playerName, score: finalScore })
+      })
+        .then(r => r.json())
+        .then(data => { if (data && data.leaderboard) renderLeaderboard(data.leaderboard); })
+        .catch(() => {});
+    }
+
+    loadLeaderboard();
+
+    // Только комфортные обычные ('norm') и длинные золотые ('long') плитки!
     const bellaCiao = [
-      { f: 329.63, type: 'short', gap: 110 },
-      { f: 440.00, type: 'short', gap: 110 },
-      { f: 493.88, type: 'short', gap: 110 },
-      { f: 523.25, type: 'norm',  gap: 145 },
-      { f: 440.00, type: 'long',  gap: 290 },
+      { f: 329.63, type: 'norm', gap: 150 },
+      { f: 440.00, type: 'norm', gap: 150 },
+      { f: 493.88, type: 'norm', gap: 150 },
+      { f: 523.25, type: 'norm', gap: 155 },
+      { f: 440.00, type: 'long', gap: 295 },
 
-      { f: 329.63, type: 'short', gap: 110 },
-      { f: 440.00, type: 'short', gap: 110 },
-      { f: 493.88, type: 'short', gap: 110 },
-      { f: 523.25, type: 'norm',  gap: 145 },
-      { f: 440.00, type: 'long',  gap: 290 },
+      { f: 329.63, type: 'norm', gap: 150 },
+      { f: 440.00, type: 'norm', gap: 150 },
+      { f: 493.88, type: 'norm', gap: 150 },
+      { f: 523.25, type: 'norm', gap: 155 },
+      { f: 440.00, type: 'long', gap: 295 },
 
-      { f: 329.63, type: 'short', gap: 110 },
-      { f: 440.00, type: 'short', gap: 110 },
-      { f: 493.88, type: 'short', gap: 110 },
-      { f: 523.25, type: 'norm',  gap: 155 },
-      { f: 493.88, type: 'short', gap: 110 },
-      { f: 440.00, type: 'short', gap: 110 },
-      { f: 523.25, type: 'norm',  gap: 155 },
-      { f: 493.88, type: 'short', gap: 110 },
-      { f: 440.00, type: 'short', gap: 110 },
-      { f: 659.25, type: 'norm',  gap: 165 },
-      { f: 659.25, type: 'norm',  gap: 165 },
-      { f: 659.25, type: 'long',  gap: 300 },
+      { f: 329.63, type: 'norm', gap: 150 },
+      { f: 440.00, type: 'norm', gap: 150 },
+      { f: 493.88, type: 'norm', gap: 150 },
+      { f: 523.25, type: 'norm', gap: 160 },
+      { f: 493.88, type: 'norm', gap: 150 },
+      { f: 440.00, type: 'norm', gap: 150 },
+      { f: 523.25, type: 'norm', gap: 160 },
+      { f: 493.88, type: 'norm', gap: 150 },
+      { f: 440.00, type: 'norm', gap: 150 },
+      { f: 659.25, type: 'norm', gap: 165 },
+      { f: 659.25, type: 'norm', gap: 165 },
+      { f: 659.25, type: 'long', gap: 300 },
 
-      { f: 587.33, type: 'short', gap: 110 },
-      { f: 659.25, type: 'short', gap: 110 },
-      { f: 698.46, type: 'short', gap: 110 },
-      { f: 698.46, type: 'long',  gap: 280 },
+      { f: 587.33, type: 'norm', gap: 150 },
+      { f: 659.25, type: 'norm', gap: 150 },
+      { f: 698.46, type: 'norm', gap: 150 },
+      { f: 698.46, type: 'long', gap: 285 },
 
-      { f: 698.46, type: 'short', gap: 110 },
-      { f: 659.25, type: 'short', gap: 110 },
-      { f: 587.33, type: 'short', gap: 110 },
-      { f: 698.46, type: 'norm',  gap: 145 },
-      { f: 659.25, type: 'long',  gap: 280 },
+      { f: 698.46, type: 'norm', gap: 150 },
+      { f: 659.25, type: 'norm', gap: 150 },
+      { f: 587.33, type: 'norm', gap: 150 },
+      { f: 698.46, type: 'norm', gap: 155 },
+      { f: 659.25, type: 'long', gap: 285 },
 
-      { f: 659.25, type: 'short', gap: 110 },
-      { f: 587.33, type: 'short', gap: 110 },
-      { f: 523.25, type: 'short', gap: 110 },
-      { f: 493.88, type: 'norm',  gap: 165 },
-      { f: 659.25, type: 'norm',  gap: 165 },
-      { f: 493.88, type: 'norm',  gap: 165 },
-      { f: 523.25, type: 'norm',  gap: 165 },
-      { f: 440.00, type: 'long',  gap: 320 }
+      { f: 659.25, type: 'norm', gap: 150 },
+      { f: 587.33, type: 'norm', gap: 150 },
+      { f: 523.25, type: 'norm', gap: 150 },
+      { f: 493.88, type: 'norm', gap: 165 },
+      { f: 659.25, type: 'norm', gap: 165 },
+      { f: 493.88, type: 'norm', gap: 165 },
+      { f: 523.25, type: 'norm', gap: 165 },
+      { f: 440.00, type: 'long', gap: 320 }
     ];
 
     let audioCtx = null;
@@ -286,7 +355,7 @@
       if (laneIdx === lastLane) laneIdx = (laneIdx + 1) % 4;
       lastLane = laneIdx;
 
-      const h = note.type === 'long' ? 255 : (note.type === 'short' ? 92 : 135);
+      const h = note.type === 'long' ? 255 : 145;
 
       const el = document.createElement('div');
       el.className = 'tile ' + note.type;
@@ -344,9 +413,9 @@
           el.classList.add('hit');
           spawnStarBurst(cx, cy, 8);
           combo++;
-          score += note.type === 'short' ? 12 : 10;
+          score += 10;
           scoreEl.innerText = score;
-          comboEl.innerText = note.type === 'short' ? '⚡ БЫСТРО! x' + combo : '✨ В ТАКТ! x' + combo;
+          comboEl.innerText = '✨ В ТАКТ! x' + combo;
           updateStars();
           if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
           setTimeout(() => el.remove(), 150);
@@ -367,75 +436,3 @@
       el.addEventListener('pointercancel', stopHold);
       el.addEventListener('pointerleave', stopHold);
 
-      laneEl.appendChild(el);
-      tiles.push(tileObj);
-
-      waitDistance = note.gap;
-    }
-
-    function updateStars() {
-      starsEl.innerText = score >= 1000 ? '⭐⭐⭐' : (score >= 450 ? '⭐⭐☆' : (score >= 180 ? '⭐☆☆' : '☆☆☆'));
-    }
-
-    function loop(now) {
-      if (!running) return;
-      const dt = (now - lastTime) / 1000;
-      lastTime = now;
-
-      const speedPx = 330 * speedMultiplier;
-      const move = speedPx * dt;
-
-      waitDistance -= move;
-      if (waitDistance <= 0) {
-        spawnNextNote();
-      }
-
-      const maxH = window.innerHeight;
-      for (let i = tiles.length - 1; i >= 0; i--) {
-        const t = tiles.at(i);
-        t.y += move;
-        t.el.style.top = t.y + 'px';
-
-        if (t.holding && t.fillEl) {
-          t.holdProgress = Math.min(100, t.holdProgress + (dt * 145));
-          t.fillEl.style.height = t.holdProgress + '%';
-          score += Math.ceil(dt * 35);
-          scoreEl.innerText = score;
-
-          if (t.holdProgress >= 100) {
-            t.holding = false;
-            t.el.classList.remove('holding');
-            t.el.classList.add('hit');
-            spawnStarBurst(t.lastX, t.lastY, 12);
-            comboEl.innerText = '🌟 СУПЕР ДЛИННАЯ! x' + combo;
-            updateStars();
-            if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-            setTimeout(() => t.el.remove(), 150);
-          }
-        }
-
-        if (!t.hit && (t.y + t.h) > maxH - 25) {
-          running = false;
-          cancelAnimationFrame(animId);
-          if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
-          if (score > bestScore) {
-            bestScore = score;
-            localStorage.setItem('bc_best', String(bestScore));
-            bestValEl.innerText = bestScore;
-          }
-          document.getElementById('ov-title').innerText = '🎹 НОТА УПУЩЕНА';
-          document.getElementById('ov-desc').innerText = 'Счёт: ' + score + ' очков (' + starsEl.innerText + ')';
-          document.getElementById('play-btn').innerText = '🔄 СЫГРАТЬ ЕЩЁ РАЗ';
-          overlay.style.display = 'flex';
-          return;
-        }
-        if (t.y > maxH + 150) {
-          t.el.remove();
-          tiles.splice(i, 1);
-        }
-      }
-      animId = requestAnimationFrame(loop);
-    }
-  </script>
-</body>
-</html>
